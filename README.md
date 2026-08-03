@@ -1,28 +1,68 @@
 # react-native-health-report
 
-> Zero-config performance monitoring and developer-friendly **App Health Reports** for React Native and Expo apps.
+> Instant performance monitoring and developer-friendly **App Health Reports** for React Native and Expo apps. Zero cloud accounts required.
 
 [![npm version](https://img.shields.io/npm/v/react-native-health-report.svg?color=10b981)](https://www.npmjs.com/package/react-native-health-report)
 [![license](https://img.shields.io/npm/l/react-native-health-report.svg)](LICENSE)
 [![bundle size](https://img.shields.io/bundlephobia/minzip/react-native-health-report)](https://bundlephobia.com/package/react-native-health-report)
 
-Existing mobile performance tools are either heavy cloud RUM services or raw low-level metric loggers. **`react-native-health-report`** delivers a clean, actionable **App Health Report** directly in your console, Markdown logs, HTML web views, or React Native dev overlay.
+---
+
+## What is this? (In Plain English)
+
+Think of **`react-native-health-report`** as an instant **Doctor's Health Checkup** for your mobile app.
+
+Instead of setting up complicated cloud dashboards or reading cryptic error logs, this package measures your app's speed, frame rate, memory, and startup time—giving you a single **Health Score (0 to 100)** and a clean summary in your terminal console.
+
+- **100% Local & Free**: No cloud accounts, no API keys, and no server configuration needed.
+- **Actionable Fixes**: Tells you *why* your screen is laggy and gives you exact code fixes.
+- **Works Everywhere**: Fully compatible with both **Expo** and **Bare React Native**.
 
 ---
 
-## Key Differentiators
+## Quick 2-Minute Setup Guide
 
-- **Copy-Pasteable Local Report**: Clean section-based console output without emojis or cluttered logs ready to paste directly into Slack, GitHub PRs, or Jira.
-- **Cold Start & Warm Start**: Measures initial app process boot duration (Cold Start) and background-to-foreground resume latency (Warm Start).
-- **Page Rendering & Memory Usage**: Tracks screen render times, re-render counts, page-level memory footprint, and total app memory usage.
-- **FPS, Battery & CPU Monitoring**: Real-time frame rate sampling (Current vs Average FPS), battery state, and CPU load percentage.
-- **Crash Risk Scanner**: Automated diagnostic engine that scans screens, render loops, unhandled API errors, and memory trends to identify crash-causing points before they hit production.
-- **HealthErrorBoundary Component**: Built-in React Error Boundary that catches component render crashes, logs diagnostics to HealthReport, and prevents full app process termination.
-- **Zero / Low-Config**: Auto-instruments startup time, `fetch`/`XHR` network requests, frame rates (FPS), JS thread freezes, screen transitions, and memory footprint out of the box.
+### Step 1: Install the package
+
+Run this in your React Native project terminal:
+
+```bash
+npm install react-native-health-report
+```
 
 ---
 
-## Sample Console Output
+### Step 2: Add 3 lines of code in your `App.tsx`
+
+Open your `App.tsx` file and add `HealthReport.init()` and `HealthReport.printReport()`:
+
+```tsx
+import React, { useEffect } from 'react';
+import { View, Text } from 'react-native';
+import { HealthReport } from 'react-native-health-report';
+
+// 1. Initialize monitoring engine at top of file
+HealthReport.init({ appName: 'My First App' });
+
+export default function App() {
+  useEffect(() => {
+    // 2. Print health report to your terminal console on app load
+    HealthReport.printReport();
+  }, []);
+
+  return (
+    <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
+      <Text>Welcome to my App!</Text>
+    </View>
+  );
+}
+```
+
+---
+
+### Step 3: Check your terminal console output!
+
+When you start your app, you will see a clean report in your terminal:
 
 ```text
 Health Score: 94/100
@@ -62,76 +102,70 @@ CPU
 
 ---
 
-## Table of Contents
+## Beginners Glossary: Understanding Your Metrics
 
-1. [Installation](#installation)
-2. [Step-by-Step Integration Guide](#step-by-step-integration-guide)
-3. [Feature Guide: From Basic to Advanced](#feature-guide-from-basic-to-advanced)
-   - [Level 1: Basic Reporting & Console Output](#level-1-basic-reporting--console-output)
-   - [Level 2: Cold Start & Warm Start Performance](#level-2-cold-start--warm-start-performance)
-   - [Level 3: Page Rendering Speed & Component Tracking](#level-3-page-rendering-speed--component-tracking)
-   - [Level 4: FPS, Memory, Battery & CPU Metrics](#level-4-fps-memory-battery--cpu-metrics)
-   - [Level 5: Network API Latency Interception](#level-5-network-api-latency-interception)
-   - [Level 6: User Navigation Trail](#level-6-user-navigation-trail)
-   - [Level 7: Crash Risk Scanner & Error Boundary](#level-7-crash-risk-scanner--error-boundary)
-   - [Level 8: React Native Dev HUD Badge & Modal](#level-8-react-native-dev-hud-badge--modal)
-4. [Complete API Reference](#complete-api-reference)
-5. [License](#license)
+If you are new to mobile performance terms, here is a quick breakdown of what each section means:
 
----
-
-## Installation
-
-```bash
-# npm
-npm install react-native-health-report
-
-# yarn
-yarn add react-native-health-report
-
-# pnpm
-pnpm add react-native-health-report
-```
+| Metric | What it means in plain English | What is a good score? |
+| :--- | :--- | :--- |
+| **Health Score** | Overall grade of your app's performance (0 to 100). | 90+ is excellent, below 70 needs attention. |
+| **Cold Start** | The time it takes for your app to open when launched from scratch. | Under 2.0 seconds. |
+| **Warm Start** | The time it takes for your app to open when brought back from background. | Under 500 milliseconds. |
+| **Rendering** | How fast a screen component mounts and displays its UI elements. | Under 100 milliseconds per screen. |
+| **FPS (Frame Rate)** | How smooth your animations look. 60 FPS is buttery smooth; below 45 FPS looks laggy. | 55 to 60 FPS. |
+| **Memory** | How much RAM your app is using. `Current Screen` is for the active screen; `App Total` is whole app. | Under 200 MB total. |
+| **Network** | The average speed of your HTTP API requests. | Under 500 milliseconds per request. |
+| **Crash Risk** | Automated scanner warning you if a screen is missing ErrorBoundary or stuck in a render loop. | 0 risks detected. |
 
 ---
 
-## Step-by-Step Integration Guide
+## Common Use Cases & Code Examples
 
-Follow these 3 simple steps to integrate `react-native-health-report` into any React Native or Expo project.
+### 1. How to track screen render speed automatically
 
-### Step 1: Initialize in your App Entry (`App.tsx` or `index.js`)
+Want to measure how fast your `HomeScreen` or `ProfileScreen` loads?
 
-Call `HealthReport.init()` at the very top of your application file before components render:
+#### Option A: Use the React Hook (`useHealthReport`)
+Add `useHealthReport('Screen Name')` inside any screen component:
 
 ```tsx
-// App.tsx or index.js
-import React, { useEffect } from 'react';
-import { HealthReport } from 'react-native-health-report';
-import { MainNavigator } from './src/navigation/MainNavigator';
+import React from 'react';
+import { View, Text } from 'react-native';
+import { useHealthReport } from 'react-native-health-report';
 
-// Step 1: Auto-initialize monitoring engine
-HealthReport.init({
-  appName: 'My Mobile App',
-});
+export function HomeScreen() {
+  // Automatically measures render speed & counts re-renders
+  useHealthReport('Home Screen');
 
-export default function App() {
-  useEffect(() => {
-    // Print health report to console
-    HealthReport.printReport();
-  }, []);
-
-  return <MainNavigator />;
+  return (
+    <View>
+      <Text>Home Screen Content</Text>
+    </View>
+  );
 }
 ```
 
+#### Option B: Wrap with Higher-Order Component (`withHealthReport`)
+```tsx
+import React from 'react';
+import { View, Text } from 'react-native';
+import { withHealthReport } from 'react-native-health-report';
+
+function ProfileScreenComponent() {
+  return <View><Text>Profile</Text></View>;
+}
+
+// Automatically tracks "Profile Screen"
+export const ProfileScreen = withHealthReport(ProfileScreenComponent, 'Profile Screen');
+```
+
 ---
 
-### Step 2: Connect React Navigation (Automatic Route Tracking)
+### 2. How to auto-track React Navigation screens
 
-Pass `NavigationTracker.onStateChange` to your `<NavigationContainer>`. This automatically logs page transition times, screen render counts, and the user's sequential navigation trail:
+If you use `@react-navigation/native`, add `NavigationTracker.onStateChange` to your `<NavigationContainer>`. It will log every page the user visits in order:
 
 ```tsx
-// src/navigation/MainNavigator.tsx
 import React from 'react';
 import { NavigationContainer } from '@react-navigation/native';
 import { NavigationTracker } from 'react-native-health-report';
@@ -141,7 +175,7 @@ export function MainNavigator() {
   return (
     <NavigationContainer
       onStateChange={(state) => {
-        // Step 2: Track all screen navigations automatically
+        // Automatically tracks page navigation steps & transition times
         NavigationTracker.onStateChange(state);
       }}
     >
@@ -153,222 +187,42 @@ export function MainNavigator() {
 
 ---
 
-### Step 3: Add Dev HUD Overlay (Optional for Development)
+### 3. How to prevent app crashes with `HealthErrorBoundary`
 
-Add `<HealthReportOverlay />` inside your root view so developers can tap a floating badge to view real-time Health Reports during development:
-
-```tsx
-// App.tsx
-import React from 'react';
-import { View, StyleSheet } from 'react-native';
-import { HealthReportOverlay } from 'react-native-health-report';
-import { MainNavigator } from './src/navigation/MainNavigator';
-
-export default function App() {
-  return (
-    <View style={styles.container}>
-      <MainNavigator />
-
-      {/* Step 3: Floating Debug HUD in dev mode */}
-      {__DEV__ && <HealthReportOverlay position="bottom-right" />}
-    </View>
-  );
-}
-
-const styles = StyleSheet.create({
-  container: { flex: 1 },
-});
-```
-
----
-
-## Feature Guide: From Basic to Advanced
-
----
-
-### Level 1: Basic Reporting & Console Output
-
-`react-native-health-report` supports clean console reporting and multi-format exports:
-
-#### Print Directly to Console
-```typescript
-import { HealthReport } from 'react-native-health-report';
-
-// Prints formatted section report directly to console
-HealthReport.printReport();
-```
-
-#### Get Clean Output String
-```typescript
-const reportOutput = HealthReport.getTerminalReport();
-console.log(reportOutput);
-```
-
-#### Export GitHub Markdown or Standalone HTML
-```typescript
-const markdown = HealthReport.getMarkdownReport();
-const htmlReport = HealthReport.getHtmlReport();
-const rawJson = HealthReport.getJsonReport(true);
-```
-
----
-
-### Level 2: Cold Start & Warm Start Performance
-
-Tracks initial process boot duration (**Cold Start**) and background-to-foreground resume time (**Warm Start**).
-
-```typescript
-import { HealthReport } from 'react-native-health-report';
-
-// Record app cold launch duration (1.3s)
-HealthReport.setColdStartMs(1300);
-
-// Record app warm resume duration (480ms)
-HealthReport.setWarmStartMs(480);
-```
-
-*Note: Background-to-foreground warm resumes are also automatically tracked via internal `AppState` listeners.*
-
----
-
-### Level 3: Page Rendering Speed & Component Tracking
-
-Track screen render duration and catch infinite re-render loops.
-
-#### Option A: React Hook (`useHealthReport`)
-```tsx
-import { useHealthReport } from 'react-native-health-report';
-
-function HomeScreen() {
-  useHealthReport('Home Screen');
-  return <View />;
-}
-```
-
-#### Option B: Higher-Order Component (`withHealthReport`)
-```tsx
-import { withHealthReport } from 'react-native-health-report';
-
-const ProfileScreen = () => <View />;
-export default withHealthReport(ProfileScreen, 'Profile Screen');
-```
-
-#### Option C: Manual Recording
-```typescript
-import { HealthReport } from 'react-native-health-report';
-
-HealthReport.recordScreen('Home Screen', 22);
-HealthReport.recordScreen('Profile Screen', 18);
-```
-
----
-
-### Level 4: FPS, Memory, Battery & CPU Metrics
-
-#### FPS (Current vs Average)
-Sampled automatically via `requestAnimationFrame`:
-```typescript
-const data = HealthReport.getReportData();
-const fpsMetric = data.metrics.find(m => m.category === 'fps');
-// Outputs: "Current: 60, Average: 58"
-```
-
-#### Memory (Current Screen vs App Total)
-```typescript
-import { HealthMonitor } from 'react-native-health-report';
-
-// Record or sample memory footprint in MB
-HealthMonitor.getInstance().memoryCollector.recordMemoryMb(48, 132);
-// Outputs: "Current Screen: 48MB, App Total: 132MB"
-```
-
-#### Battery & CPU Status
-```typescript
-import { HealthMonitor } from 'react-native-health-report';
-
-const monitor = HealthMonitor.getInstance();
-monitor.batteryCollector.setStatus('Normal');
-monitor.cpuCollector.setCpuUsage(18); // 18%
-```
-
----
-
-### Level 5: Network API Latency Interception
-
-Auto-patches `global.fetch` and `XMLHttpRequest` on initialization to measure network API latencies.
-
-```typescript
-import { HealthReport } from 'react-native-health-report';
-
-// Record API call manually if needed
-HealthReport.recordNetworkCall('Users API', 220);
-```
-
----
-
-### Level 6: User Navigation Trail
-
-Keep a sequential audit log of every page visited by the user and time spent on each screen.
-
-```typescript
-import { HealthReport } from 'react-native-health-report';
-
-HealthReport.recordNavigation('Splash Screen', 120);
-HealthReport.recordNavigation('Home Screen', 320);
-
-const trail = HealthReport.getNavigationTrail();
-console.log(trail);
-```
-
----
-
-### Level 7: Crash Risk Scanner & Error Boundary
-
-#### 1. Wrap Screens in `HealthErrorBoundary`
-Catches component render errors, logs crash details to `HealthReport`, and prevents full app process termination:
+React apps can crash with a white screen if an unexpected error occurs during rendering. Wrap your screens in `<HealthErrorBoundary>` to catch errors safely and log them:
 
 ```tsx
 import React from 'react';
 import { HealthErrorBoundary } from 'react-native-health-report';
-import { ProfileView } from './ProfileView';
+import { UserFeed } from './UserFeed';
 
-export function ProfileScreen() {
+export function FeedScreen() {
   return (
-    <HealthErrorBoundary screenName="Profile Screen">
-      <ProfileView />
+    <HealthErrorBoundary screenName="Feed Screen">
+      <UserFeed />
     </HealthErrorBoundary>
   );
 }
 ```
 
-#### 2. Run Automated Crash Risk Scan
-```typescript
-import { HealthReport } from 'react-native-health-report';
-
-const crashReport = HealthReport.scanCrashRisks();
-console.log(`Crash Safety Score: ${crashReport.riskScore}/100`);
-console.log(`Total Risks Found: ${crashReport.totalRisksDetected}`);
-```
-
 ---
 
-### Level 8: React Native Dev HUD Badge & Modal
+### 4. How to show a floating Debug Badge in Dev Mode
 
-Add `<HealthReportOverlay />` to view health scores inside React Native dev mode:
+Add `<HealthReportOverlay />` to your app view so you can tap a floating badge to open a visual Health Report modal inside your app:
 
 ```tsx
 import React from 'react';
 import { View } from 'react-native';
 import { HealthReportOverlay } from 'react-native-health-report';
 
-export function App() {
+export default function App() {
   return (
     <View style={{ flex: 1 }}>
-      <MyNavigationStack />
+      <MainNavigator />
 
-      {__DEV__ && (
-        <HealthReportOverlay position="bottom-right" />
-      )}
+      {/* Floating HUD badge visible only in development mode */}
+      {__DEV__ && <HealthReportOverlay position="bottom-right" />}
     </View>
   );
 }
@@ -376,28 +230,38 @@ export function App() {
 
 ---
 
-## Complete API Reference
+## Frequently Asked Questions (FAQ)
 
-### `HealthReport` Singleton API
+### Q: Does `react-native-health-report` slow down my app?
+**No.** All collectors run lightweight JS checks. Network interception and frame sampling use minimal memory footprint.
 
-| Method | Return Type | Description |
+### Q: Do I need an account or API key to use this?
+**No.** Everything runs 100% locally on your computer/device. No internet connection or cloud service is required.
+
+### Q: Does this work with Expo?
+**Yes!** It works out of the box with Expo managed workflow, Expo Go, Expo Development Builds, and bare React Native.
+
+### Q: How do I export reports for GitHub or team Slack?
+You can get reports in 4 formats:
+- `HealthReport.getTerminalReport()` -> Clean console text
+- `HealthReport.getMarkdownReport()` -> GitHub Pull Request comment format
+- `HealthReport.getHtmlReport()` -> Interactive standalone HTML file
+- `HealthReport.getJsonReport()` -> Raw JSON data
+
+---
+
+## Full API Reference
+
+| Method | Description | Example |
 | :--- | :--- | :--- |
-| `init(config?: HealthReportConfig)` | `HealthMonitor` | Initializes health monitoring engine |
-| `getReportData()` | `HealthReportData` | Returns structured health report data object |
-| `scanCrashRisks()` | `CrashRiskReport` | Scans screens, APIs, memory, & freezes for crash-causing points |
-| `recordCrash(screenName, error, stack?)` | `CrashRecord` | Manually log a caught JS crash exception |
-| `getTerminalReport(options?)` | `string` | Returns clean formatted section output string |
-| `getMarkdownReport()` | `string` | Returns GitHub-Flavored Markdown report |
-| `getHtmlReport()` | `string` | Returns standalone interactive HTML report |
-| `getJsonReport(pretty?)` | `string` | Returns formatted JSON report string |
-| `printReport(options?)` | `void` | Prints report directly to console |
-| `setColdStartMs(ms)` | `void` | Record app cold launch duration in ms |
-| `setWarmStartMs(ms)` | `void` | Record app warm resume duration in ms |
-| `recordScreen(name, loadMs, count?, isWarm?)` | `MetricItem` | Record screen render duration and count |
-| `recordNavigation(name, loadMs?)` | `void` | Log user page navigation step |
-| `getNavigationTrail()` | `NavigationTrailItem[]` | Get full sequence of navigated screens |
-| `recordNetworkCall(name, durationMs)` | `void` | Record API call latency manually |
-| `reset()` | `void` | Reset all recorded metrics and collectors |
+| `HealthReport.init(config?)` | Initializes health monitor engine | `HealthReport.init({ appName: 'My App' })` |
+| `HealthReport.printReport()` | Prints clean health report directly to console | `HealthReport.printReport()` |
+| `HealthReport.getReportData()` | Returns raw structured JavaScript report object | `const data = HealthReport.getReportData()` |
+| `HealthReport.scanCrashRisks()` | Scans screens & metrics for potential crash risks | `const risks = HealthReport.scanCrashRisks()` |
+| `HealthReport.setColdStartMs(ms)` | Sets app cold launch duration in milliseconds | `HealthReport.setColdStartMs(1300)` |
+| `HealthReport.setWarmStartMs(ms)` | Sets app warm resume duration in milliseconds | `HealthReport.setWarmStartMs(480)` |
+| `HealthReport.recordScreen(name, ms)` | Manually logs screen load time | `HealthReport.recordScreen('Home', 22)` |
+| `HealthReport.recordNavigation(name)` | Logs sequential page navigation step | `HealthReport.recordNavigation('Profile')` |
 
 ---
 
