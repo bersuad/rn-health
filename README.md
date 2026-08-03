@@ -382,22 +382,39 @@ monitor.fpsCollector.recordFreeze(250);
 
 ---
 
-### Level 6: Startup Time & Memory Footprint
+### Level 6: Cold Start & Warm Start App & Page Performance
 
-#### Setting Startup Time
-Track JS bundle load duration or native splash screen hide time:
+`react-native-health-report` distinguishes between **Cold Start** (initial app process launch or first screen mount) and **Warm Start** (app resume from background or cached screen re-entry).
+
+#### 1. App Cold Startup vs Warm Resume
+- **Cold Startup**: Measures initial process boot & JS bundle load time.
+- **Warm Resume**: Automatically measures background-to-foreground resume time via `AppState` listener.
 
 ```typescript
 import { HealthReport } from 'react-native-health-report';
 
-const appStartTime = Date.now();
+// Record app cold launch duration (1.8s)
+HealthReport.setColdStartMs(1800);
 
-// When initial screen mounts:
-const startupMs = Date.now() - appStartTime;
-HealthReport.setStartupTimeMs(startupMs);
+// Record app warm resume duration (140ms)
+HealthReport.setWarmStartMs(140);
 ```
 
-#### Memory Footprint Sampling
+#### 2. Screen Cold Render vs Warm Re-entry
+- **Cold Render**: Initial screen mount + initial layout & API fetch.
+- **Warm Render**: Subsequent re-visitation of cached screen state.
+
+```typescript
+import { HealthReport } from 'react-native-health-report';
+
+// Record initial cold screen mount (320 ms)
+HealthReport.recordScreen('Home Screen', 320, 1, false);
+
+// Record warm re-entry from back navigation (45 ms)
+HealthReport.recordScreen('Home Screen', 45, 1, true);
+```
+
+#### 3. Memory Footprint Sampling
 Samples JS heap size (`performance.memory` or `process.memoryUsage`).
 
 ```typescript
