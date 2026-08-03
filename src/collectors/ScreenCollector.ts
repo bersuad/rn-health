@@ -2,8 +2,10 @@ import { DEFAULT_THRESHOLDS, HealthThresholds, MetricItem, MetricStatus, Navigat
 
 export interface ScreenData {
   name: string;
-  loadTimeMs: number;
+  coldLoadTimeMs: number;
+  warmLoadTimeMs?: number;
   renderCount: number;
+  visitCount: number;
   lastUpdated: number;
 }
 
@@ -22,41 +24,52 @@ export class ScreenCollector {
   }
 
   /**
-   * Tracks a screen render event. Increment render count and update load duration.
+   * Tracks a screen render event. Differentiates between Cold initial mount and Warm re-visitation.
    */
   public trackScreenRender(screenName: string, loadTimeMs?: number): MetricItem {
     const existing = this.screens.get(screenName);
-    const newRenderCount = (existing?.renderCount || 0) + 1;
-    const duration = loadTimeMs !== undefined ? loadTimeMs : (existing?.loadTimeMs || 0);
+    const isCold = !existing;
+
+    let coldTime = existing?.coldLoadTimeMs || (loadTimeMs || 0);
+    let warmTime = existing?.warmLoadTimeMs;
+
+    if (!isCold && loadTimeMs !== undefined) {
+      warmTime = loadTimeMs;
+    }
 
     const screenData: ScreenData = {
       name: screenName,
-      loadTimeMs: duration,
-      renderCount: newRenderCount,
+      coldLoadTimeMs: coldTime,
+      warmLoadTimeMs: warmTime,
+      renderCount: (existing?.renderCount || 0) + 1,
+      visitCount: (existing?.visitCount || 0) + 1,
       lastUpdated: Date.now(),
     };
 
     this.screens.set(screenName, screenData);
-    this.recordNavigation(screenName, duration);
+    this.recordNavigation(screenName, loadTimeMs, isCold);
     return this.createMetricItem(screenData);
   }
 
   /**
    * Directly record a screen metric for testing or manual logging.
    */
-  public recordScreen(screenName: string, loadTimeMs: number, renderCount: number = 1): MetricItem {
+  public recordScreen(screenName: string, loadTimeMs: number, renderCount: number = 1, isWarm: boolean = false): MetricItem {
+    const existing = this.screens.get(screenName);
     const screenData: ScreenData = {
       name: screenName,
-      loadTimeMs,
+      coldLoadTimeMs: isWarm ? (existing?.coldLoadTimeMs || loadTimeMs * 2) : loadTimeMs,
+      warmLoadTimeMs: isWarm ? loadTimeMs : existing?.warmLoadTimeMs,
       renderCount,
+      visitCount: (existing?.visitCount || 0) + 1,
       lastUpdated: Date.now(),
     };
     this.screens.set(screenName, screenData);
-    this.recordNavigation(screenName, loadTimeMs);
+    this.recordNavigation(screenName, loadTimeMs, !isWarm);
     return this.createMetricItem(screenData);
   }
 
-  public recordNavigation(screenName: string, loadTimeMs?: number) {
+  public recordNavigation(screenName: string, loadTimeMs?: number, isCold: boolean = true) {
     const now = Date.now();
     
     // Update time spent on previous screen in trail if exists
@@ -74,6 +87,8 @@ export class ScreenCollector {
       screenName,
       timestamp: now,
       loadTimeMs,
+      isColdStart: isCold,
+      isWarmStart: !isCold,
     });
   }
 
@@ -90,7 +105,6 @@ export class ScreenCollector {
   }
 
   private createMetricItem(screen: ScreenData): MetricItem {
-    // If render count is excessive, format as "Rendered X times", else load time format e.g. "320 ms"
     const isRenderCountIssue = screen.renderCount >= this.renderThresholds.warn;
     
     let formattedValue: string;
@@ -106,12 +120,16 @@ export class ScreenCollector {
         status = 'warn';
       }
     } else {
-      formattedValue = screen.loadTimeMs >= 1000 ? `${(screen.loadTimeMs / 1000).toFixed(1)} s` : `${Math.round(screen.loadTimeMs)} ms`;
-      value = screen.loadTimeMs;
+      const primaryTime = screen.coldLoadTimeMs;
+      const warmStr = screen.warmLoadTimeMs ? ` (Warm: ${Math.round(screen.warmLoadTimeMs)} ms)` : '';
+      const coldStr = primaryTime >= 1000 ? `${(primaryTime / 1000).toFixed(1)} s` : `${Math.round(primaryTime)} ms`;
+      
+      formattedValue = `${coldStr}${warmStr}`;
+      value = primaryTime;
 
-      if (screen.loadTimeMs > this.screenThresholds.fail) {
+      if (primaryTime > this.screenThresholds.fail) {
         status = 'fail';
-      } else if (screen.loadTimeMs > this.screenThresholds.warn) {
+      } else if (primaryTime > this.screenThresholds.warn) {
         status = 'warn';
       }
     }
@@ -121,7 +139,7 @@ export class ScreenCollector {
       label: screen.name,
       category: 'screen',
       value,
-      unit: isRenderCountIssue ? 'times' : (screen.loadTimeMs >= 1000 ? 's' : 'ms'),
+      unit: isRenderCountIssue ? 'times' : 'ms',
       formattedValue,
       status,
       renderCount: screen.renderCount,

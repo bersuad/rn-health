@@ -109,9 +109,19 @@ export const HealthReport = {
     }),
 
   /**
-   * Manually record app startup duration in milliseconds.
+   * Manually record app cold launch duration in milliseconds.
    */
-  setStartupTimeMs: (ms: number) => HealthMonitor.getInstance().startupCollector.setStartupTime(ms),
+  setColdStartMs: (ms: number) => HealthMonitor.getInstance().startupCollector.setColdStartMs(ms),
+
+  /**
+   * Manually record app warm resume duration in milliseconds.
+   */
+  setWarmStartMs: (ms: number) => HealthMonitor.getInstance().startupCollector.setWarmStartMs(ms),
+
+  /**
+   * Manually record app startup duration in milliseconds (alias to setColdStartMs).
+   */
+  setStartupTimeMs: (ms: number) => HealthMonitor.getInstance().startupCollector.setColdStartMs(ms),
 
   /**
    * Reset all metric data.

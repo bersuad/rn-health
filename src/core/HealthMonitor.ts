@@ -90,8 +90,12 @@ export class HealthMonitor {
   public generateReportData(): HealthReportData {
     const metrics: MetricItem[] = [];
 
-    // 1. Startup metric
-    metrics.push(this.startupCollector.getMetric());
+    // 1. Cold & Warm Startup metrics
+    metrics.push(this.startupCollector.getColdStartMetric());
+    const warmMetric = this.startupCollector.getWarmStartMetric();
+    if (warmMetric) {
+      metrics.push(warmMetric);
+    }
 
     // 2. Screen metrics
     const screenMetrics = this.screenCollector.getMetrics();

@@ -11,6 +11,8 @@ export interface MetricItem {
   formattedValue: string;
   status: MetricStatus;
   renderCount?: number;
+  isColdStart?: boolean;
+  isWarmStart?: boolean;
   details?: string;
   timestamp: number;
 }
@@ -37,6 +39,8 @@ export interface NavigationTrailItem {
   timestamp: number;
   timeSpentMs?: number;
   loadTimeMs?: number;
+  isColdStart?: boolean;
+  isWarmStart?: boolean;
 }
 
 export type CrashRiskSeverity = 'low' | 'medium' | 'high' | 'critical';

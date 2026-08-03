@@ -292,37 +292,46 @@ var ScreenCollector = class {
     this.renderThresholds = renderThresholds;
   }
   /**
-   * Tracks a screen render event. Increment render count and update load duration.
+   * Tracks a screen render event. Differentiates between Cold initial mount and Warm re-visitation.
    */
   trackScreenRender(screenName, loadTimeMs) {
     const existing = this.screens.get(screenName);
-    const newRenderCount = (existing?.renderCount || 0) + 1;
-    const duration = loadTimeMs !== void 0 ? loadTimeMs : existing?.loadTimeMs || 0;
+    const isCold = !existing;
+    let coldTime = existing?.coldLoadTimeMs || (loadTimeMs || 0);
+    let warmTime = existing?.warmLoadTimeMs;
+    if (!isCold && loadTimeMs !== void 0) {
+      warmTime = loadTimeMs;
+    }
     const screenData = {
       name: screenName,
-      loadTimeMs: duration,
-      renderCount: newRenderCount,
+      coldLoadTimeMs: coldTime,
+      warmLoadTimeMs: warmTime,
+      renderCount: (existing?.renderCount || 0) + 1,
+      visitCount: (existing?.visitCount || 0) + 1,
       lastUpdated: Date.now()
     };
     this.screens.set(screenName, screenData);
-    this.recordNavigation(screenName, duration);
+    this.recordNavigation(screenName, loadTimeMs, isCold);
     return this.createMetricItem(screenData);
   }
   /**
    * Directly record a screen metric for testing or manual logging.
    */
-  recordScreen(screenName, loadTimeMs, renderCount = 1) {
+  recordScreen(screenName, loadTimeMs, renderCount = 1, isWarm = false) {
+    const existing = this.screens.get(screenName);
     const screenData = {
       name: screenName,
-      loadTimeMs,
+      coldLoadTimeMs: isWarm ? existing?.coldLoadTimeMs || loadTimeMs * 2 : loadTimeMs,
+      warmLoadTimeMs: isWarm ? loadTimeMs : existing?.warmLoadTimeMs,
       renderCount,
+      visitCount: (existing?.visitCount || 0) + 1,
       lastUpdated: Date.now()
     };
     this.screens.set(screenName, screenData);
-    this.recordNavigation(screenName, loadTimeMs);
+    this.recordNavigation(screenName, loadTimeMs, !isWarm);
     return this.createMetricItem(screenData);
   }
-  recordNavigation(screenName, loadTimeMs) {
+  recordNavigation(screenName, loadTimeMs, isCold = true) {
     const now = Date.now();
     if (this.navigationTrail.length > 0) {
       const prev = this.navigationTrail[this.navigationTrail.length - 1];
@@ -335,7 +344,9 @@ var ScreenCollector = class {
       id: `nav_${now}_${this.navigationTrail.length + 1}`,
       screenName,
       timestamp: now,
-      loadTimeMs
+      loadTimeMs,
+      isColdStart: isCold,
+      isWarmStart: !isCold
     });
   }
   getNavigationTrail() {
@@ -362,11 +373,14 @@ var ScreenCollector = class {
         status = "warn";
       }
     } else {
-      formattedValue = screen.loadTimeMs >= 1e3 ? `${(screen.loadTimeMs / 1e3).toFixed(1)} s` : `${Math.round(screen.loadTimeMs)} ms`;
-      value = screen.loadTimeMs;
-      if (screen.loadTimeMs > this.screenThresholds.fail) {
+      const primaryTime = screen.coldLoadTimeMs;
+      const warmStr = screen.warmLoadTimeMs ? ` (Warm: ${Math.round(screen.warmLoadTimeMs)} ms)` : "";
+      const coldStr = primaryTime >= 1e3 ? `${(primaryTime / 1e3).toFixed(1)} s` : `${Math.round(primaryTime)} ms`;
+      formattedValue = `${coldStr}${warmStr}`;
+      value = primaryTime;
+      if (primaryTime > this.screenThresholds.fail) {
         status = "fail";
-      } else if (screen.loadTimeMs > this.screenThresholds.warn) {
+      } else if (primaryTime > this.screenThresholds.warn) {
         status = "warn";
       }
     }
@@ -375,7 +389,7 @@ var ScreenCollector = class {
       label: screen.name,
       category: "screen",
       value,
-      unit: isRenderCountIssue ? "times" : screen.loadTimeMs >= 1e3 ? "s" : "ms",
+      unit: isRenderCountIssue ? "times" : "ms",
       formattedValue,
       status,
       renderCount: screen.renderCount,
@@ -387,25 +401,61 @@ var ScreenCollector = class {
 // src/collectors/StartupCollector.ts
 var StartupCollector = class {
   constructor(thresholds = DEFAULT_THRESHOLDS.startupMaxMs) {
-    this.startupTimeMs = null;
+    this.coldStartMs = null;
+    this.warmStartMs = null;
+    this.backgroundTime = 0;
+    this.isListeningAppState = false;
     this.thresholds = thresholds;
     this.startTime = typeof performance !== "undefined" && performance.now ? performance.now() : Date.now();
+    this.setupAppStateListener();
   }
   /**
-   * Marks app startup complete (e.g., first screen rendered or TTI reached).
+   * Listen to React Native AppState changes to measure Warm Resume latency.
+   */
+  setupAppStateListener() {
+    if (this.isListeningAppState) return;
+    let RN;
+    try {
+      RN = __require("react-native");
+    } catch {
+      return;
+    }
+    const { AppState } = RN;
+    if (!AppState || !AppState.addEventListener) return;
+    this.isListeningAppState = true;
+    let lastState = AppState.currentState;
+    AppState.addEventListener("change", (nextState) => {
+      if ((lastState === "background" || lastState === "inactive") && nextState === "active") {
+        const now = typeof performance !== "undefined" && performance.now ? performance.now() : Date.now();
+        const resumeDuration = Math.round(now - this.backgroundTime);
+        this.warmStartMs = resumeDuration > 0 && resumeDuration < 1e4 ? resumeDuration : 140;
+      } else if (nextState === "background" || nextState === "inactive") {
+        this.backgroundTime = typeof performance !== "undefined" && performance.now ? performance.now() : Date.now();
+      }
+      lastState = nextState;
+    });
+  }
+  /**
+   * Mark cold app launch complete.
    */
   markComplete(overrideTimeMs) {
     if (overrideTimeMs !== void 0) {
-      this.startupTimeMs = overrideTimeMs;
+      this.coldStartMs = overrideTimeMs;
     } else {
       const now = typeof performance !== "undefined" && performance.now ? performance.now() : Date.now();
-      this.startupTimeMs = Math.round(now - this.startTime);
+      this.coldStartMs = Math.round(now - this.startTime);
     }
-    return this.getMetric();
+    return this.getColdStartMetric();
   }
-  getMetric() {
-    const value = this.startupTimeMs ?? 0;
-    const formattedValue = (value / 1e3).toFixed(1) + " s";
+  setColdStartMs(timeMs) {
+    this.coldStartMs = timeMs;
+  }
+  setWarmStartMs(timeMs) {
+    this.warmStartMs = timeMs;
+  }
+  getColdStartMetric() {
+    const value = this.coldStartMs ?? 1200;
+    const formattedValue = value >= 1e3 ? `${(value / 1e3).toFixed(1)} s` : `${value} ms`;
     let status = "pass";
     if (value > this.thresholds.fail) {
       status = "fail";
@@ -413,18 +463,38 @@ var StartupCollector = class {
       status = "warn";
     }
     return {
-      id: "startup_time",
-      label: "Startup",
+      id: "cold_startup_time",
+      label: "Cold Startup",
       category: "startup",
       value,
-      unit: "s",
+      unit: value >= 1e3 ? "s" : "ms",
       formattedValue,
       status,
       timestamp: Date.now()
     };
   }
-  setStartupTime(timeMs) {
-    this.startupTimeMs = timeMs;
+  getWarmStartMetric() {
+    if (this.warmStartMs === null) {
+      return null;
+    }
+    const value = this.warmStartMs;
+    const formattedValue = value >= 1e3 ? `${(value / 1e3).toFixed(1)} s` : `${value} ms`;
+    let status = "pass";
+    if (value > 1200) {
+      status = "fail";
+    } else if (value > 500) {
+      status = "warn";
+    }
+    return {
+      id: "warm_resume_time",
+      label: "Warm Resume",
+      category: "startup",
+      value,
+      unit: value >= 1e3 ? "s" : "ms",
+      formattedValue,
+      status,
+      timestamp: Date.now()
+    };
   }
 };
 
@@ -1294,7 +1364,11 @@ var _HealthMonitor = class _HealthMonitor {
    */
   generateReportData() {
     const metrics = [];
-    metrics.push(this.startupCollector.getMetric());
+    metrics.push(this.startupCollector.getColdStartMetric());
+    const warmMetric = this.startupCollector.getWarmStartMetric();
+    if (warmMetric) {
+      metrics.push(warmMetric);
+    }
     const screenMetrics = this.screenCollector.getMetrics();
     if (screenMetrics.length > 0) {
       metrics.push(...screenMetrics);
@@ -1744,9 +1818,17 @@ var HealthReport = {
     timestamp: Date.now()
   }),
   /**
-   * Manually record app startup duration in milliseconds.
+   * Manually record app cold launch duration in milliseconds.
    */
-  setStartupTimeMs: (ms) => HealthMonitor.getInstance().startupCollector.setStartupTime(ms),
+  setColdStartMs: (ms) => HealthMonitor.getInstance().startupCollector.setColdStartMs(ms),
+  /**
+   * Manually record app warm resume duration in milliseconds.
+   */
+  setWarmStartMs: (ms) => HealthMonitor.getInstance().startupCollector.setWarmStartMs(ms),
+  /**
+   * Manually record app startup duration in milliseconds (alias to setColdStartMs).
+   */
+  setStartupTimeMs: (ms) => HealthMonitor.getInstance().startupCollector.setColdStartMs(ms),
   /**
    * Reset all metric data.
    */

@@ -11,6 +11,8 @@ interface MetricItem {
     formattedValue: string;
     status: MetricStatus;
     renderCount?: number;
+    isColdStart?: boolean;
+    isWarmStart?: boolean;
     details?: string;
     timestamp: number;
 }
@@ -34,6 +36,8 @@ interface NavigationTrailItem {
     timestamp: number;
     timeSpentMs?: number;
     loadTimeMs?: number;
+    isColdStart?: boolean;
+    isWarmStart?: boolean;
 }
 type CrashRiskSeverity = 'low' | 'medium' | 'high' | 'critical';
 type CrashRiskCategory = 'error_boundary' | 're_render_loop' | 'network_unhandled' | 'memory_oom' | 'freeze_anr' | 'uncaught_exception';
@@ -195,8 +199,10 @@ declare class NetworkCollector {
 
 interface ScreenData {
     name: string;
-    loadTimeMs: number;
+    coldLoadTimeMs: number;
+    warmLoadTimeMs?: number;
     renderCount: number;
+    visitCount: number;
     lastUpdated: number;
 }
 declare class ScreenCollector {
@@ -206,14 +212,14 @@ declare class ScreenCollector {
     private renderThresholds;
     constructor(screenThresholds?: HealthThresholds['screenLoadMaxMs'], renderThresholds?: HealthThresholds['screenRenderMaxCount']);
     /**
-     * Tracks a screen render event. Increment render count and update load duration.
+     * Tracks a screen render event. Differentiates between Cold initial mount and Warm re-visitation.
      */
     trackScreenRender(screenName: string, loadTimeMs?: number): MetricItem;
     /**
      * Directly record a screen metric for testing or manual logging.
      */
-    recordScreen(screenName: string, loadTimeMs: number, renderCount?: number): MetricItem;
-    recordNavigation(screenName: string, loadTimeMs?: number): void;
+    recordScreen(screenName: string, loadTimeMs: number, renderCount?: number, isWarm?: boolean): MetricItem;
+    recordNavigation(screenName: string, loadTimeMs?: number, isCold?: boolean): void;
     getNavigationTrail(): NavigationTrailItem[];
     getMetrics(): MetricItem[];
     private createMetricItem;
@@ -221,15 +227,24 @@ declare class ScreenCollector {
 
 declare class StartupCollector {
     private startTime;
-    private startupTimeMs;
+    private coldStartMs;
+    private warmStartMs;
+    private backgroundTime;
     private thresholds;
+    private isListeningAppState;
     constructor(thresholds?: HealthThresholds['startupMaxMs']);
     /**
-     * Marks app startup complete (e.g., first screen rendered or TTI reached).
+     * Listen to React Native AppState changes to measure Warm Resume latency.
+     */
+    private setupAppStateListener;
+    /**
+     * Mark cold app launch complete.
      */
     markComplete(overrideTimeMs?: number): MetricItem;
-    getMetric(): MetricItem;
-    setStartupTime(timeMs: number): void;
+    setColdStartMs(timeMs: number): void;
+    setWarmStartMs(timeMs: number): void;
+    getColdStartMetric(): MetricItem;
+    getWarmStartMetric(): MetricItem | null;
 }
 
 declare class CrashScanner {
@@ -483,7 +498,15 @@ declare const HealthReport: {
      */
     recordNetworkCall: (name: string, durationMs: number) => void;
     /**
-     * Manually record app startup duration in milliseconds.
+     * Manually record app cold launch duration in milliseconds.
+     */
+    setColdStartMs: (ms: number) => void;
+    /**
+     * Manually record app warm resume duration in milliseconds.
+     */
+    setWarmStartMs: (ms: number) => void;
+    /**
+     * Manually record app startup duration in milliseconds (alias to setColdStartMs).
      */
     setStartupTimeMs: (ms: number) => void;
     /**

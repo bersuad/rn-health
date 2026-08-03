@@ -1,13 +1,15 @@
 # App Health Report: **My React Native App**
-> Generated at: `8/3/2026, 12:52:54 PM`
+> Generated at: `8/3/2026, 1:02:00 PM`
 
-## Health Score: **89/100** (Grade: `B`)
+## Health Score: **92/100** (Grade: `A`)
 
 ### Key Performance Indicators
 
 | Status | Metric | Value | Category |
 | :---: | :--- | :--- | :--- |
-| Pass | **Startup** | `1.2 s` | `startup` |
+| Pass | **Cold Startup** | `1.8 s` | `startup` |
+| Pass | **Warm Resume** | `140 ms` | `startup` |
+| Pass | **Home Screen** | `45 ms` | `screen` |
 | Warning | **Login Screen** | `Rendered 18 times` | `screen` |
 | Pass | **Average FPS** | `59` | `fps` |
 | Pass | **JS Freezes** | `No JS freezes` | `freeze` |

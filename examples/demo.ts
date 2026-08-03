@@ -9,10 +9,14 @@ HealthReport.init({
   appName: 'My React Native App',
 });
 
-// 2. Simulate metrics and page navigation sequence
-HealthReport.setStartupTimeMs(1200); // Startup: 1.2 s
+// 2. Simulate Cold & Warm startup metrics and page navigation sequence
+HealthReport.setColdStartMs(1800); // Cold Startup: 1.8 s
+HealthReport.setWarmStartMs(140);  // Warm Resume: 140 ms
+
 HealthReport.recordNavigation('Splash Screen', 120);
-HealthReport.recordNavigation('Home Screen', 320); // Home Screen: 320 ms
+HealthReport.recordNavigation('Home Screen', 320); // Cold Render: 320 ms
+HealthReport.recordScreen('Home Screen', 45, 1, true); // Warm Re-entry: 45 ms
+
 HealthReport.recordNavigation('Login Screen', 450); // Login Screen: Rendered 18 times
 HealthReport.recordScreen('Login Screen', 450, 18);
 HealthReport.recordNavigation('Settings Screen', 210);

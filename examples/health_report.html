@@ -73,7 +73,7 @@
     .score-number {
       font-size: 3.5rem;
       font-weight: 800;
-      color: #f59e0b;
+      color: #10b981;
       line-height: 1;
     }
     .score-label {
@@ -195,20 +195,20 @@
     <div class="header">
       <div class="title-area">
         <h1>App Health Report</h1>
-        <p>My React Native App • Generated at 8/3/2026, 12:52:54 PM</p>
+        <p>My React Native App • Generated at 8/3/2026, 1:02:00 PM</p>
       </div>
       <button class="copy-btn" onclick="copyReportAsText()">Copy Text Report</button>
     </div>
 
     <div class="score-card">
       <div class="score-gauge">
-        <div class="score-number">89</div>
+        <div class="score-number">92</div>
         <div>
           <div class="score-label">Overall Health Score</div>
-          <div style="font-size: 0.85rem; color: var(--text-muted);">4 Passed • 2 Warnings • 0 Failures</div>
+          <div style="font-size: 0.85rem; color: var(--text-muted);">6 Passed • 2 Warnings • 0 Failures</div>
         </div>
       </div>
-      <div class="score-grade">Grade B</div>
+      <div class="score-grade">Grade A</div>
     </div>
 
     <h2 style="margin-bottom: 1rem; font-size: 1.2rem; font-weight: 700;">Performance Indicators</h2>
@@ -216,10 +216,26 @@
       
         <div class="metric-card">
           <div class="metric-header">
-            <span class="metric-name">Startup</span>
+            <span class="metric-name">Cold Startup</span>
             <span class="status-badge status-pass">pass</span>
           </div>
-          <div class="metric-value">1.2 s</div>
+          <div class="metric-value">1.8 s</div>
+        </div>
+      
+        <div class="metric-card">
+          <div class="metric-header">
+            <span class="metric-name">Warm Resume</span>
+            <span class="status-badge status-pass">pass</span>
+          </div>
+          <div class="metric-value">140 ms</div>
+        </div>
+      
+        <div class="metric-card">
+          <div class="metric-header">
+            <span class="metric-name">Home Screen</span>
+            <span class="status-badge status-pass">pass</span>
+          </div>
+          <div class="metric-value">45 ms</div>
         </div>
       
         <div class="metric-card">
@@ -259,7 +275,7 @@
             <span class="metric-name">Memory</span>
             <span class="status-badge status-pass">pass</span>
           </div>
-          <div class="metric-value">9 MB</div>
+          <div class="metric-value">10 MB</div>
         </div>
       
     </div>
@@ -285,7 +301,7 @@
   </div>
 
   <script>
-    const reportData = {"appName":"My React Native App","generatedAt":"8/3/2026, 12:52:54 PM","timestamp":1785750774298,"score":{"overallScore":89,"grade":"B","categoryScores":{"startup":100,"fps":100,"freeze":100,"screen":65,"network":65,"memory":100}},"metrics":[{"id":"startup_time","label":"Startup","category":"startup","value":1200,"unit":"s","formattedValue":"1.2 s","status":"pass","timestamp":1785750774298},{"id":"screen_login_screen","label":"Login Screen","category":"screen","value":18,"unit":"times","formattedValue":"Rendered 18 times","status":"warn","renderCount":18,"timestamp":1785750774284},{"id":"avg_fps","label":"Average FPS","category":"fps","value":59,"unit":"FPS","formattedValue":"59","status":"pass","timestamp":1785750774298},{"id":"js_freezes","label":"JS Freezes","category":"freeze","value":0,"unit":"ms","formattedValue":"No JS freezes","status":"pass","timestamp":1785750774298},{"id":"net_users_api","label":"Users API","category":"network","value":2400,"unit":"s","formattedValue":"2.4 s","status":"warn","details":"1 request","timestamp":1785750774284},{"id":"memory_usage","label":"Memory","category":"memory","value":9,"unit":"MB","formattedValue":"9 MB","status":"pass","timestamp":1785750774298}],"recommendations":[{"id":"rec_screen_login_screen_1785750774284","metricId":"screen_login_screen","category":"screen","severity":"warning","title":"Excessive Re-renders: Login Screen","suggestion":"Login Screen re-rendered 18 times. Consider memoizing props with React.memo(), using useCallback for handler functions, or selecting specific state slices with Zustand/Redux selectors.","codeSnippet":"export const LoginScreen = React.memo(BaseComponent);"},{"id":"rec_net_users_api_1785750774284","metricId":"net_users_api","category":"network","severity":"warning","title":"Slow Network Response: Users API","suggestion":"Network call Users API took 2.4 s. Consider prefetching on touch start, implementing response caching (React Query / SWR), or enabling response GZIP/Brotli compression.","codeSnippet":"const { data } = useQuery(['UsersAPI'], fetcher, { staleTime: 5000 });"}],"navigationTrail":[{"id":"nav_1785750774284_1","screenName":"Splash Screen","timestamp":1785750774284,"loadTimeMs":120,"timeSpentMs":0},{"id":"nav_1785750774284_2","screenName":"Home Screen","timestamp":1785750774284,"loadTimeMs":320,"timeSpentMs":0},{"id":"nav_1785750774284_3","screenName":"Login Screen","timestamp":1785750774284,"loadTimeMs":450,"timeSpentMs":0},{"id":"nav_1785750774284_4","screenName":"Settings Screen","timestamp":1785750774284,"loadTimeMs":210}],"crashRisks":{"riskScore":45,"riskLevel":"CRITICAL","totalRisksDetected":4,"criticalCount":1,"highCount":1,"risks":[{"id":"risk_crash_crash_1785750774284_3f06","screenName":"Profile Screen","category":"uncaught_exception","severity":"critical","title":"Uncaught Exception on Screen: Profile Screen","description":"JS crash occurred on Profile Screen: \"Cannot read properties of undefined (reading 'avatarUrl')\". Unhandled render exceptions unmount the application tree.","impact":"Immediate application crash or white screen for user.","suggestedFix":"Wrap screen in HealthErrorBoundary and validate state/prop nullish access before rendering.","codeSnippet":"\u003cHealthErrorBoundary screenName=\"Profile Screen\">\n  \u003cProfile Screen />\n\u003c/HealthErrorBoundary>","timestamp":1785750774284},{"id":"risk_rerender_screen_login_screen","screenName":"Login Screen","category":"re_render_loop","severity":"high","title":"Infinite Re-render Loop Risk: Login Screen","description":"Screen Login Screen rendered 18 times. Excessive render loops risk triggering Maximum Call Stack Exceeded stack overflow crashes.","impact":"JS thread lockup, device overheating, and eventual stack overflow app crash.","suggestedFix":"Wrap Login Screen in React.memo() and remove inline object literals or unmemoized callback props from JSX.","codeSnippet":"export const LoginScreen = React.memo(BaseScreen);","timestamp":1785750774284},{"id":"risk_network_net_users_api","screenName":"Users API","category":"network_unhandled","severity":"medium","title":"Unhandled Network Response Risk: Users API","description":"API request Users API is taking 2.4 s or returning HTTP errors. Directly rendering API properties without nullish checks causes \"Cannot read properties of undefined\" runtime crashes.","impact":"TypeError runtime crash when trying to access properties of failed/null API response objects.","suggestedFix":"Use optional chaining (response?.data?.item) and render fallback error states for failed API calls.","codeSnippet":"const title = data?.user?.profile?.title ?? 'Default';","timestamp":1785750774284},{"id":"risk_unprotected_screen_login_screen","screenName":"Login Screen","category":"error_boundary","severity":"medium","title":"Unprotected Screen (No Error Boundary): Login Screen","description":"Screen Login Screen is rendered without HealthErrorBoundary. Unhandled component exceptions anywhere in this component tree will crash the entire app.","impact":"Any unhandled JS render exception will crash the whole application.","suggestedFix":"Wrap Login Screen in HealthErrorBoundary or withHealthReport() HOC.","codeSnippet":"export default withHealthReport(LoginScreen, 'Login Screen');","timestamp":1785750774284}],"crashesCaught":[{"id":"crash_1785750774284_3f06","screenName":"Profile Screen","errorName":"TypeError","errorMessage":"Cannot read properties of undefined (reading 'avatarUrl')","timestamp":1785750774284}]},"summary":{"totalMetrics":6,"passCount":4,"warnCount":2,"failCount":0}};
+    const reportData = {"appName":"My React Native App","generatedAt":"8/3/2026, 1:02:00 PM","timestamp":1785751320080,"score":{"overallScore":92,"grade":"A","categoryScores":{"startup":100,"fps":100,"freeze":100,"screen":83,"network":65,"memory":100}},"metrics":[{"id":"cold_startup_time","label":"Cold Startup","category":"startup","value":1800,"unit":"s","formattedValue":"1.8 s","status":"pass","timestamp":1785751320080},{"id":"warm_resume_time","label":"Warm Resume","category":"startup","value":140,"unit":"ms","formattedValue":"140 ms","status":"pass","timestamp":1785751320080},{"id":"screen_home_screen","label":"Home Screen","category":"screen","value":45,"unit":"ms","formattedValue":"45 ms","status":"pass","renderCount":1,"timestamp":1785751320065},{"id":"screen_login_screen","label":"Login Screen","category":"screen","value":18,"unit":"times","formattedValue":"Rendered 18 times","status":"warn","renderCount":18,"timestamp":1785751320065},{"id":"avg_fps","label":"Average FPS","category":"fps","value":59,"unit":"FPS","formattedValue":"59","status":"pass","timestamp":1785751320080},{"id":"js_freezes","label":"JS Freezes","category":"freeze","value":0,"unit":"ms","formattedValue":"No JS freezes","status":"pass","timestamp":1785751320080},{"id":"net_users_api","label":"Users API","category":"network","value":2400,"unit":"s","formattedValue":"2.4 s","status":"warn","details":"1 request","timestamp":1785751320065},{"id":"memory_usage","label":"Memory","category":"memory","value":10,"unit":"MB","formattedValue":"10 MB","status":"pass","timestamp":1785751320080}],"recommendations":[{"id":"rec_screen_login_screen_1785751320065","metricId":"screen_login_screen","category":"screen","severity":"warning","title":"Excessive Re-renders: Login Screen","suggestion":"Login Screen re-rendered 18 times. Consider memoizing props with React.memo(), using useCallback for handler functions, or selecting specific state slices with Zustand/Redux selectors.","codeSnippet":"export const LoginScreen = React.memo(BaseComponent);"},{"id":"rec_net_users_api_1785751320065","metricId":"net_users_api","category":"network","severity":"warning","title":"Slow Network Response: Users API","suggestion":"Network call Users API took 2.4 s. Consider prefetching on touch start, implementing response caching (React Query / SWR), or enabling response GZIP/Brotli compression.","codeSnippet":"const { data } = useQuery(['UsersAPI'], fetcher, { staleTime: 5000 });"}],"navigationTrail":[{"id":"nav_1785751320065_1","screenName":"Splash Screen","timestamp":1785751320065,"loadTimeMs":120,"isColdStart":true,"isWarmStart":false,"timeSpentMs":0},{"id":"nav_1785751320065_2","screenName":"Home Screen","timestamp":1785751320065,"loadTimeMs":320,"isColdStart":true,"isWarmStart":false,"timeSpentMs":0},{"id":"nav_1785751320065_3","screenName":"Login Screen","timestamp":1785751320065,"loadTimeMs":450,"isColdStart":true,"isWarmStart":false,"timeSpentMs":0},{"id":"nav_1785751320065_4","screenName":"Settings Screen","timestamp":1785751320065,"loadTimeMs":210,"isColdStart":true,"isWarmStart":false}],"crashRisks":{"riskScore":40,"riskLevel":"CRITICAL","totalRisksDetected":5,"criticalCount":1,"highCount":1,"risks":[{"id":"risk_crash_crash_1785751320065_augr","screenName":"Profile Screen","category":"uncaught_exception","severity":"critical","title":"Uncaught Exception on Screen: Profile Screen","description":"JS crash occurred on Profile Screen: \"Cannot read properties of undefined (reading 'avatarUrl')\". Unhandled render exceptions unmount the application tree.","impact":"Immediate application crash or white screen for user.","suggestedFix":"Wrap screen in HealthErrorBoundary and validate state/prop nullish access before rendering.","codeSnippet":"\u003cHealthErrorBoundary screenName=\"Profile Screen\">\n  \u003cProfile Screen />\n\u003c/HealthErrorBoundary>","timestamp":1785751320065},{"id":"risk_rerender_screen_login_screen","screenName":"Login Screen","category":"re_render_loop","severity":"high","title":"Infinite Re-render Loop Risk: Login Screen","description":"Screen Login Screen rendered 18 times. Excessive render loops risk triggering Maximum Call Stack Exceeded stack overflow crashes.","impact":"JS thread lockup, device overheating, and eventual stack overflow app crash.","suggestedFix":"Wrap Login Screen in React.memo() and remove inline object literals or unmemoized callback props from JSX.","codeSnippet":"export const LoginScreen = React.memo(BaseScreen);","timestamp":1785751320065},{"id":"risk_network_net_users_api","screenName":"Users API","category":"network_unhandled","severity":"medium","title":"Unhandled Network Response Risk: Users API","description":"API request Users API is taking 2.4 s or returning HTTP errors. Directly rendering API properties without nullish checks causes \"Cannot read properties of undefined\" runtime crashes.","impact":"TypeError runtime crash when trying to access properties of failed/null API response objects.","suggestedFix":"Use optional chaining (response?.data?.item) and render fallback error states for failed API calls.","codeSnippet":"const title = data?.user?.profile?.title ?? 'Default';","timestamp":1785751320065},{"id":"risk_unprotected_screen_home_screen","screenName":"Home Screen","category":"error_boundary","severity":"medium","title":"Unprotected Screen (No Error Boundary): Home Screen","description":"Screen Home Screen is rendered without HealthErrorBoundary. Unhandled component exceptions anywhere in this component tree will crash the entire app.","impact":"Any unhandled JS render exception will crash the whole application.","suggestedFix":"Wrap Home Screen in HealthErrorBoundary or withHealthReport() HOC.","codeSnippet":"export default withHealthReport(HomeScreen, 'Home Screen');","timestamp":1785751320065},{"id":"risk_unprotected_screen_login_screen","screenName":"Login Screen","category":"error_boundary","severity":"medium","title":"Unprotected Screen (No Error Boundary): Login Screen","description":"Screen Login Screen is rendered without HealthErrorBoundary. Unhandled component exceptions anywhere in this component tree will crash the entire app.","impact":"Any unhandled JS render exception will crash the whole application.","suggestedFix":"Wrap Login Screen in HealthErrorBoundary or withHealthReport() HOC.","codeSnippet":"export default withHealthReport(LoginScreen, 'Login Screen');","timestamp":1785751320065}],"crashesCaught":[{"id":"crash_1785751320065_augr","screenName":"Profile Screen","errorName":"TypeError","errorMessage":"Cannot read properties of undefined (reading 'avatarUrl')","timestamp":1785751320065}]},"summary":{"totalMetrics":8,"passCount":6,"warnCount":2,"failCount":0}};
     function copyReportAsText() {
       let text = "APP HEALTH REPORT\n------------------------\nHealth Score\n" + reportData.score.overallScore + "/100\n\n";
       reportData.metrics.forEach(m => {
