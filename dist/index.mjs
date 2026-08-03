@@ -428,6 +428,178 @@ var StartupCollector = class {
   }
 };
 
+// src/diagnostics/CrashScanner.ts
+var CrashScanner = class {
+  constructor() {
+    this.recordedCrashes = [];
+    this.protectedScreens = /* @__PURE__ */ new Set();
+  }
+  /**
+   * Register a caught JS error from ErrorBoundary or window error listener.
+   */
+  recordCrash(screenName, error, componentStack) {
+    const crashRecord = {
+      id: `crash_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+      screenName,
+      errorName: error?.name || "Error",
+      errorMessage: error?.message || String(error),
+      componentStack,
+      timestamp: Date.now()
+    };
+    this.recordedCrashes.push(crashRecord);
+    return crashRecord;
+  }
+  /**
+   * Mark a screen as protected by HealthErrorBoundary.
+   */
+  registerProtectedScreen(screenName) {
+    this.protectedScreens.add(screenName);
+  }
+  /**
+   * Scans metrics, caught crashes, and component states to identify crash risk points.
+   */
+  scanRisks(metrics, thresholds) {
+    const risks = [];
+    for (const crash of this.recordedCrashes) {
+      risks.push({
+        id: `risk_crash_${crash.id}`,
+        screenName: crash.screenName,
+        category: "uncaught_exception",
+        severity: "critical",
+        title: `Uncaught Exception on Screen: ${crash.screenName}`,
+        description: `JS crash occurred on ${crash.screenName}: "${crash.errorMessage}". Unhandled render exceptions unmount the application tree.`,
+        impact: "Immediate application crash or white screen for user.",
+        suggestedFix: "Wrap screen in HealthErrorBoundary and validate state/prop nullish access before rendering.",
+        codeSnippet: `<HealthErrorBoundary screenName="${crash.screenName}">
+  <${crash.screenName} />
+</HealthErrorBoundary>`,
+        timestamp: crash.timestamp
+      });
+    }
+    for (const m of metrics) {
+      if (m.category === "screen" && m.renderCount && m.renderCount >= thresholds.screenRenderMaxCount.warn) {
+        const isCritical = m.renderCount >= thresholds.screenRenderMaxCount.fail;
+        risks.push({
+          id: `risk_rerender_${m.id}`,
+          screenName: m.label,
+          category: "re_render_loop",
+          severity: isCritical ? "critical" : "high",
+          title: `Infinite Re-render Loop Risk: ${m.label}`,
+          description: `Screen ${m.label} rendered ${m.renderCount} times. Excessive render loops risk triggering Maximum Call Stack Exceeded stack overflow crashes.`,
+          impact: "JS thread lockup, device overheating, and eventual stack overflow app crash.",
+          suggestedFix: `Wrap ${m.label} in React.memo() and remove inline object literals or unmemoized callback props from JSX.`,
+          codeSnippet: `export const ${this.cleanName(m.label)} = React.memo(BaseScreen);`,
+          timestamp: m.timestamp
+        });
+      }
+    }
+    for (const m of metrics) {
+      if (m.category === "freeze" && m.value >= thresholds.freezeMaxMs.warn) {
+        const isCritical = m.value >= thresholds.freezeMaxMs.fail;
+        risks.push({
+          id: `risk_freeze_${m.id}`,
+          screenName: "Global JS Thread",
+          category: "freeze_anr",
+          severity: isCritical ? "critical" : "high",
+          title: `JS Event Loop Stall (${m.formattedValue})`,
+          description: `Detected JS main thread freeze for ${m.formattedValue}. Mobile OS watchdog timers forcibly kill apps that fail to process UI events for extended durations.`,
+          impact: "OS Watchdog kill (Application Not Responding / ANR crash).",
+          suggestedFix: "Break down synchronous data loops using requestAnimationFrame or defer heavy work using InteractionManager.",
+          codeSnippet: `requestAnimationFrame(() => {
+  // Execute chunked heavy task
+});`,
+          timestamp: m.timestamp
+        });
+      }
+    }
+    for (const m of metrics) {
+      if (m.category === "memory" && m.value >= thresholds.memoryMaxMb.warn) {
+        const isCritical = m.value >= thresholds.memoryMaxMb.fail;
+        risks.push({
+          id: `risk_memory_${m.id}`,
+          screenName: "Heap Memory",
+          category: "memory_oom",
+          severity: isCritical ? "critical" : "high",
+          title: `High Memory OOM Risk (${m.formattedValue})`,
+          description: `Heap memory usage reached ${m.formattedValue}. On mobile devices with tight RAM limits, high memory consumption triggers OS Low Memory Killer (LMK) process termination.`,
+          impact: "Operating system forcibly kills app process without warning.",
+          suggestedFix: "Clean up unmounted screen subscriptions, event listeners, and clear large unresized image buffers.",
+          codeSnippet: `useEffect(() => {
+  const sub = eventEmitter.addListener('update', handler);
+  return () => sub.remove(); // Cleanup listener
+}, []);`,
+          timestamp: m.timestamp
+        });
+      }
+    }
+    for (const m of metrics) {
+      if (m.category === "network" && (m.status === "warn" || m.status === "fail")) {
+        risks.push({
+          id: `risk_network_${m.id}`,
+          screenName: m.label,
+          category: "network_unhandled",
+          severity: m.status === "fail" ? "high" : "medium",
+          title: `Unhandled Network Response Risk: ${m.label}`,
+          description: `API request ${m.label} is taking ${m.formattedValue} or returning HTTP errors. Directly rendering API properties without nullish checks causes "Cannot read properties of undefined" runtime crashes.`,
+          impact: "TypeError runtime crash when trying to access properties of failed/null API response objects.",
+          suggestedFix: "Use optional chaining (response?.data?.item) and render fallback error states for failed API calls.",
+          codeSnippet: `const title = data?.user?.profile?.title ?? 'Default';`,
+          timestamp: m.timestamp
+        });
+      }
+    }
+    for (const m of metrics) {
+      if (m.category === "screen" && !this.protectedScreens.has(m.label)) {
+        risks.push({
+          id: `risk_unprotected_${m.id}`,
+          screenName: m.label,
+          category: "error_boundary",
+          severity: "medium",
+          title: `Unprotected Screen (No Error Boundary): ${m.label}`,
+          description: `Screen ${m.label} is rendered without HealthErrorBoundary. Unhandled component exceptions anywhere in this component tree will crash the entire app.`,
+          impact: "Any unhandled JS render exception will crash the whole application.",
+          suggestedFix: `Wrap ${m.label} in HealthErrorBoundary or withHealthReport() HOC.`,
+          codeSnippet: `export default withHealthReport(${this.cleanName(m.label)}, '${m.label}');`,
+          timestamp: m.timestamp
+        });
+      }
+    }
+    const criticalCount = risks.filter((r) => r.severity === "critical").length;
+    const highCount = risks.filter((r) => r.severity === "high").length;
+    let scoreDeduction = criticalCount * 30 + highCount * 15;
+    const mediumCount = risks.filter((r) => r.severity === "medium").length;
+    scoreDeduction += mediumCount * 5;
+    const riskScore = Math.max(0, Math.min(100, 100 - scoreDeduction));
+    let riskLevel = "LOW";
+    if (riskScore < 50 || criticalCount > 0) {
+      riskLevel = "CRITICAL";
+    } else if (riskScore < 70 || highCount > 0) {
+      riskLevel = "HIGH";
+    } else if (riskScore < 85 || mediumCount > 0) {
+      riskLevel = "MEDIUM";
+    }
+    return {
+      riskScore,
+      riskLevel,
+      totalRisksDetected: risks.length,
+      criticalCount,
+      highCount,
+      risks,
+      crashesCaught: [...this.recordedCrashes]
+    };
+  }
+  getRecordedCrashes() {
+    return [...this.recordedCrashes];
+  }
+  reset() {
+    this.recordedCrashes = [];
+    this.protectedScreens.clear();
+  }
+  cleanName(name) {
+    return name.replace(/[^a-zA-Z0-9]/g, "");
+  }
+};
+
 // src/formatters/HtmlFormatter.ts
 var HtmlFormatter = class {
   /**
@@ -799,6 +971,26 @@ var TerminalFormatter = class {
       lines.push("");
       lines.push(divider);
     }
+    if (data.crashRisks && data.crashRisks.risks.length > 0) {
+      lines.push("");
+      lines.push("CRASH RISK AUDIT");
+      lines.push(divider);
+      lines.push(`Crash Safety Score: ${data.crashRisks.riskScore}/100 (Risk Level: ${data.crashRisks.riskLevel})`);
+      lines.push("");
+      for (let i = 0; i < data.crashRisks.risks.length; i++) {
+        const risk = data.crashRisks.risks[i];
+        const num = i + 1;
+        lines.push(`[${num}] [${risk.severity.toUpperCase()}] ${risk.title}`);
+        lines.push(`    Impact: ${risk.impact}`);
+        lines.push(`    Fix: ${risk.suggestedFix}`);
+        if (risk.codeSnippet) {
+          lines.push(`    Suggested Code:`);
+          lines.push(`    ${risk.codeSnippet.replace(/\n/g, "\n    ")}`);
+        }
+        lines.push("");
+      }
+      lines.push(divider);
+    }
     if (includeRecommendations && data.recommendations.length > 0) {
       lines.push("");
       lines.push("ACTIONABLE RECOMMENDATIONS");
@@ -1068,6 +1260,7 @@ var _HealthMonitor = class _HealthMonitor {
     this.fpsCollector = new FpsCollector(this.thresholds.fpsMin, this.thresholds.freezeMaxMs);
     this.networkCollector = new NetworkCollector(this.thresholds.apiLatencyMaxMs);
     this.memoryCollector = new MemoryCollector(this.thresholds.memoryMaxMb);
+    this.crashScanner = new CrashScanner();
     if (this.config.enableFetchInterceptor) {
       this.networkCollector.startIntercepting();
     }
@@ -1120,6 +1313,7 @@ var _HealthMonitor = class _HealthMonitor {
     const finalMetrics = Array.from(uniqueMetricsMap.values());
     const scoreBreakdown = ScoreCalculator.calculateScore(finalMetrics);
     const recommendations = RecommendationEngine.generateRecommendations(finalMetrics);
+    const crashRisks = this.crashScanner.scanRisks(finalMetrics, this.thresholds);
     const passCount = finalMetrics.filter((m) => m.status === "pass").length;
     const warnCount = finalMetrics.filter((m) => m.status === "warn").length;
     const failCount = finalMetrics.filter((m) => m.status === "fail").length;
@@ -1132,6 +1326,7 @@ var _HealthMonitor = class _HealthMonitor {
       metrics: finalMetrics,
       recommendations,
       navigationTrail: this.screenCollector.getNavigationTrail(),
+      crashRisks,
       summary: {
         totalMetrics: finalMetrics.length,
         passCount,
@@ -1381,6 +1576,108 @@ var styles = {
   recText: { color: "#9ca3af", fontSize: 12 }
 };
 
+// src/react/HealthErrorBoundary.tsx
+import { Component } from "react";
+import { jsx as jsx3, jsxs as jsxs2 } from "react/jsx-runtime";
+var HealthErrorBoundary = class extends Component {
+  constructor() {
+    super(...arguments);
+    this.state = {
+      hasError: false,
+      error: null
+    };
+    this.resetError = () => {
+      this.setState({ hasError: false, error: null });
+    };
+  }
+  componentDidMount() {
+    const screenName = this.props.screenName || "Unknown Screen";
+    HealthMonitor.getInstance().crashScanner.registerProtectedScreen(screenName);
+  }
+  static getDerivedStateFromError(error) {
+    return { hasError: true, error };
+  }
+  componentDidCatch(error, errorInfo) {
+    const screenName = this.props.screenName || "Unknown Screen";
+    const componentStack = errorInfo.componentStack || void 0;
+    HealthMonitor.getInstance().crashScanner.recordCrash(screenName, error, componentStack);
+    if (this.props.onError) {
+      this.props.onError(error, errorInfo);
+    }
+  }
+  render() {
+    if (this.state.hasError && this.state.error) {
+      if (this.props.fallback) {
+        if (typeof this.props.fallback === "function") {
+          return this.props.fallback(this.state.error, this.resetError);
+        }
+        return this.props.fallback;
+      }
+      let RN;
+      try {
+        RN = __require("react-native");
+      } catch {
+        return null;
+      }
+      const { View, Text, TouchableOpacity, StyleSheet } = RN;
+      return /* @__PURE__ */ jsxs2(View, { style: styles2.container, children: [
+        /* @__PURE__ */ jsx3(Text, { style: styles2.title, children: "[CRASH PREVENTED]" }),
+        /* @__PURE__ */ jsxs2(Text, { style: styles2.subtitle, children: [
+          "Component rendering failed on ",
+          this.props.screenName || "this screen",
+          "."
+        ] }),
+        /* @__PURE__ */ jsx3(Text, { style: styles2.errorMessage, children: this.state.error.message }),
+        /* @__PURE__ */ jsx3(TouchableOpacity, { style: styles2.button, onPress: this.resetError, children: /* @__PURE__ */ jsx3(Text, { style: styles2.buttonText, children: "Try Again" }) })
+      ] });
+    }
+    return this.props.children;
+  }
+};
+var styles2 = {
+  container: {
+    padding: 20,
+    margin: 16,
+    backgroundColor: "#1f2937",
+    borderRadius: 12,
+    borderLeftWidth: 4,
+    borderLeftColor: "#ef4444"
+  },
+  title: {
+    color: "#ef4444",
+    fontSize: 16,
+    fontWeight: "800",
+    marginBottom: 6
+  },
+  subtitle: {
+    color: "#f3f4f6",
+    fontSize: 14,
+    fontWeight: "600",
+    marginBottom: 8
+  },
+  errorMessage: {
+    color: "#9ca3af",
+    fontSize: 12,
+    fontFamily: "monospace",
+    backgroundColor: "#111827",
+    padding: 8,
+    borderRadius: 6,
+    marginBottom: 12
+  },
+  button: {
+    backgroundColor: "#6366f1",
+    paddingVertical: 8,
+    paddingHorizontal: 16,
+    borderRadius: 6,
+    alignSelf: "flex-start"
+  },
+  buttonText: {
+    color: "#ffffff",
+    fontWeight: "700",
+    fontSize: 13
+  }
+};
+
 // src/index.ts
 var HealthReport = {
   /**
@@ -1424,6 +1721,18 @@ var HealthReport = {
    */
   getNavigationTrail: () => HealthMonitor.getInstance().screenCollector.getNavigationTrail(),
   /**
+   * Runs automated diagnostic scan across screens, network APIs, memory, and freeze logs to identify crash-causing points.
+   */
+  scanCrashRisks: () => {
+    const monitor = HealthMonitor.getInstance();
+    const data = monitor.generateReportData();
+    return data.crashRisks;
+  },
+  /**
+   * Manually record a caught crash exception.
+   */
+  recordCrash: (screenName, error, componentStack) => HealthMonitor.getInstance().crashScanner.recordCrash(screenName, error, componentStack),
+  /**
    * Manually record network API call.
    */
   recordNetworkCall: (name, durationMs) => HealthMonitor.getInstance().networkCollector.recordCall({
@@ -1445,8 +1754,10 @@ var HealthReport = {
 };
 var index_default = HealthReport;
 export {
+  CrashScanner,
   DEFAULT_THRESHOLDS,
   FpsCollector,
+  HealthErrorBoundary,
   HealthMonitor,
   HealthReport,
   HealthReportOverlay,

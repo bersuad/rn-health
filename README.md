@@ -13,6 +13,8 @@ Existing mobile performance tools are either heavy cloud RUM services or raw low
 ## Key Differentiators
 
 - **Copy-Pasteable Local Report**: Clean ANSI/ASCII and Markdown reports ready to paste directly into Slack, GitHub PRs, or Jira.
+- **Crash Risk Scanner**: Automated diagnostic engine that scans screens, render loops, unhandled API errors, and memory trends to identify crash-causing vulnerabilities before they hit production.
+- **HealthErrorBoundary Component**: Built-in React Error Boundary that catches component render crashes, logs diagnostics to HealthReport, and prevents full app process termination.
 - **Actionable Recommendations**: Pairs every performance warning with concrete React Native recommendations (e.g. `React.memo`, `InteractionManager`, Reanimated Native Driver, TanStack Query caching, and heap memory cleanup).
 - **Zero / Low-Config**: Auto-instruments app startup time, `fetch`/`XHR` network requests, frame rates (FPS), JS thread freezes, screen transitions, and memory footprint out of the box.
 - **User Navigation Trail**: Tracks the sequential route history of pages visited by the user, time spent on each page, and transition latencies.
@@ -531,6 +533,47 @@ jobs:
 
 ---
 
+### Level 10: Crash Risk Scanning & Error Boundary Protection
+
+Scan pages and components for potential crash-causing vulnerabilities (uncaught exceptions, infinite re-render loops, ANR watchdog freezes, memory OOM limits, and unhandled API responses).
+
+#### 1. Wrap Screens in `HealthErrorBoundary`
+Catches component render errors, logs crash details to `HealthReport`, and renders fallback UI instead of crashing the app process:
+
+```tsx
+import React from 'react';
+import { HealthErrorBoundary } from 'react-native-health-report';
+import { ProfileView } from './ProfileView';
+
+export function ProfileScreen() {
+  return (
+    <HealthErrorBoundary screenName="Profile Screen">
+      <ProfileView />
+    </HealthErrorBoundary>
+  );
+}
+```
+
+#### 2. Run Automated Crash Risk Scan in Code
+```typescript
+import { HealthReport } from 'react-native-health-report';
+
+// Run automated diagnostic scan across registered screens, APIs, memory, and freeze logs
+const crashReport = HealthReport.scanCrashRisks();
+
+console.log(`Crash Safety Score: ${crashReport.riskScore}/100`);
+console.log(`Risk Level: ${crashReport.riskLevel}`);
+console.log(`Total Risks Found: ${crashReport.totalRisksDetected}`);
+
+for (const risk of crashReport.risks) {
+  console.log(`[${risk.severity.toUpperCase()}] ${risk.title}`);
+  console.log(`  Impact: ${risk.impact}`);
+  console.log(`  Fix: ${risk.suggestedFix}`);
+}
+```
+
+---
+
 ## Complete API Reference
 
 ### `HealthReport` Singleton API
@@ -539,6 +582,8 @@ jobs:
 | :--- | :--- | :--- |
 | `init(config?: HealthReportConfig)` | `HealthMonitor` | Initializes health monitoring engine |
 | `getReportData()` | `HealthReportData` | Returns structured health report data object |
+| `scanCrashRisks()` | `CrashRiskReport` | Scans screens, APIs, memory, & freezes for crash-causing points |
+| `recordCrash(screenName, error, stack?)` | `CrashRecord` | Manually log a caught JS crash exception |
 | `getTerminalReport(options?)` | `string` | Returns copy-pasteable ANSI/ASCII report string |
 | `getMarkdownReport()` | `string` | Returns GitHub-Flavored Markdown report |
 | `getHtmlReport()` | `string` | Returns standalone interactive HTML report |

@@ -65,7 +65,30 @@ export class TerminalFormatter {
       lines.push(divider);
     }
 
-    // Section 3: Actionable Recommendations
+    // Section 3: Crash Risk Audit
+    if (data.crashRisks && data.crashRisks.risks.length > 0) {
+      lines.push('');
+      lines.push('CRASH RISK AUDIT');
+      lines.push(divider);
+      lines.push(`Crash Safety Score: ${data.crashRisks.riskScore}/100 (Risk Level: ${data.crashRisks.riskLevel})`);
+      lines.push('');
+
+      for (let i = 0; i < data.crashRisks.risks.length; i++) {
+        const risk = data.crashRisks.risks[i];
+        const num = i + 1;
+        lines.push(`[${num}] [${risk.severity.toUpperCase()}] ${risk.title}`);
+        lines.push(`    Impact: ${risk.impact}`);
+        lines.push(`    Fix: ${risk.suggestedFix}`);
+        if (risk.codeSnippet) {
+          lines.push(`    Suggested Code:`);
+          lines.push(`    ${risk.codeSnippet.replace(/\n/g, '\n    ')}`);
+        }
+        lines.push('');
+      }
+      lines.push(divider);
+    }
+
+    // Section 4: Actionable Recommendations
     if (includeRecommendations && data.recommendations.length > 0) {
       lines.push('');
       lines.push('ACTIONABLE RECOMMENDATIONS');

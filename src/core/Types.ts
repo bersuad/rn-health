@@ -39,6 +39,48 @@ export interface NavigationTrailItem {
   loadTimeMs?: number;
 }
 
+export type CrashRiskSeverity = 'low' | 'medium' | 'high' | 'critical';
+
+export type CrashRiskCategory =
+  | 'error_boundary'
+  | 're_render_loop'
+  | 'network_unhandled'
+  | 'memory_oom'
+  | 'freeze_anr'
+  | 'uncaught_exception';
+
+export interface CrashRiskItem {
+  id: string;
+  screenName: string;
+  category: CrashRiskCategory;
+  severity: CrashRiskSeverity;
+  title: string;
+  description: string;
+  impact: string;
+  suggestedFix: string;
+  codeSnippet?: string;
+  timestamp: number;
+}
+
+export interface CrashRecord {
+  id: string;
+  screenName: string;
+  errorName: string;
+  errorMessage: string;
+  componentStack?: string;
+  timestamp: number;
+}
+
+export interface CrashRiskReport {
+  riskScore: number; // 0-100 (100 = safe, 0 = critical crash risk)
+  riskLevel: 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
+  totalRisksDetected: number;
+  criticalCount: number;
+  highCount: number;
+  risks: CrashRiskItem[];
+  crashesCaught: CrashRecord[];
+}
+
 export interface HealthReportData {
   appName: string;
   appVersion?: string;
@@ -48,6 +90,7 @@ export interface HealthReportData {
   metrics: MetricItem[];
   recommendations: Recommendation[];
   navigationTrail: NavigationTrailItem[];
+  crashRisks: CrashRiskReport;
   summary: {
     totalMetrics: number;
     passCount: number;

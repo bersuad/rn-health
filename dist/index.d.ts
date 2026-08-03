@@ -1,4 +1,4 @@
-import React, { ComponentType } from 'react';
+import React, { ComponentType, Component, ReactNode, ErrorInfo } from 'react';
 
 type MetricStatus = 'pass' | 'warn' | 'fail';
 type MetricCategory = 'startup' | 'screen' | 'fps' | 'network' | 'memory' | 'freeze';
@@ -35,6 +35,37 @@ interface NavigationTrailItem {
     timeSpentMs?: number;
     loadTimeMs?: number;
 }
+type CrashRiskSeverity = 'low' | 'medium' | 'high' | 'critical';
+type CrashRiskCategory = 'error_boundary' | 're_render_loop' | 'network_unhandled' | 'memory_oom' | 'freeze_anr' | 'uncaught_exception';
+interface CrashRiskItem {
+    id: string;
+    screenName: string;
+    category: CrashRiskCategory;
+    severity: CrashRiskSeverity;
+    title: string;
+    description: string;
+    impact: string;
+    suggestedFix: string;
+    codeSnippet?: string;
+    timestamp: number;
+}
+interface CrashRecord {
+    id: string;
+    screenName: string;
+    errorName: string;
+    errorMessage: string;
+    componentStack?: string;
+    timestamp: number;
+}
+interface CrashRiskReport {
+    riskScore: number;
+    riskLevel: 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
+    totalRisksDetected: number;
+    criticalCount: number;
+    highCount: number;
+    risks: CrashRiskItem[];
+    crashesCaught: CrashRecord[];
+}
 interface HealthReportData {
     appName: string;
     appVersion?: string;
@@ -44,6 +75,7 @@ interface HealthReportData {
     metrics: MetricItem[];
     recommendations: Recommendation[];
     navigationTrail: NavigationTrailItem[];
+    crashRisks: CrashRiskReport;
     summary: {
         totalMetrics: number;
         passCount: number;
@@ -200,6 +232,26 @@ declare class StartupCollector {
     setStartupTime(timeMs: number): void;
 }
 
+declare class CrashScanner {
+    private recordedCrashes;
+    private protectedScreens;
+    /**
+     * Register a caught JS error from ErrorBoundary or window error listener.
+     */
+    recordCrash(screenName: string, error: Error | any, componentStack?: string): CrashRecord;
+    /**
+     * Mark a screen as protected by HealthErrorBoundary.
+     */
+    registerProtectedScreen(screenName: string): void;
+    /**
+     * Scans metrics, caught crashes, and component states to identify crash risk points.
+     */
+    scanRisks(metrics: MetricItem[], thresholds: HealthThresholds): CrashRiskReport;
+    getRecordedCrashes(): CrashRecord[];
+    reset(): void;
+    private cleanName;
+}
+
 interface TerminalFormatterOptions {
     useColors?: boolean;
     includeRecommendations?: boolean;
@@ -223,6 +275,7 @@ declare class HealthMonitor {
     fpsCollector: FpsCollector;
     networkCollector: NetworkCollector;
     memoryCollector: MemoryCollector;
+    crashScanner: CrashScanner;
     private customMetrics;
     private constructor();
     /**
@@ -350,6 +403,29 @@ interface HealthReportOverlayProps {
  */
 declare const HealthReportOverlay: React.FC<HealthReportOverlayProps>;
 
+interface HealthErrorBoundaryProps {
+    children: ReactNode;
+    screenName?: string;
+    fallback?: ReactNode | ((error: Error, resetError: () => void) => ReactNode);
+    onError?: (error: Error, errorInfo: ErrorInfo) => void;
+}
+interface HealthErrorBoundaryState {
+    hasError: boolean;
+    error: Error | null;
+}
+/**
+ * React Error Boundary component that catches render crashes, registers screen protection,
+ * logs crash diagnostics to HealthReport, and displays fallback UI instead of crashing the app process.
+ */
+declare class HealthErrorBoundary extends Component<HealthErrorBoundaryProps, HealthErrorBoundaryState> {
+    state: HealthErrorBoundaryState;
+    componentDidMount(): void;
+    static getDerivedStateFromError(error: Error): HealthErrorBoundaryState;
+    componentDidCatch(error: Error, errorInfo: ErrorInfo): void;
+    resetError: () => void;
+    render(): string | number | boolean | React.JSX.Element | Iterable<React.ReactNode> | null | undefined;
+}
+
 /**
  * Convenient default export singleton API for react-native-health-report.
  */
@@ -395,6 +471,14 @@ declare const HealthReport: {
      */
     getNavigationTrail: () => NavigationTrailItem[];
     /**
+     * Runs automated diagnostic scan across screens, network APIs, memory, and freeze logs to identify crash-causing points.
+     */
+    scanCrashRisks: () => CrashRiskReport;
+    /**
+     * Manually record a caught crash exception.
+     */
+    recordCrash: (screenName: string, error: Error | any, componentStack?: string) => CrashRecord;
+    /**
      * Manually record network API call.
      */
     recordNetworkCall: (name: string, durationMs: number) => void;
@@ -408,4 +492,4 @@ declare const HealthReport: {
     reset: () => void;
 };
 
-export { DEFAULT_THRESHOLDS, FpsCollector, HealthMonitor, HealthReport, type HealthReportConfig, type HealthReportData, HealthReportOverlay, type HealthReportOverlayProps, type HealthScoreBreakdown, type HealthThresholds, HtmlFormatter, JsonFormatter, MarkdownFormatter, MemoryCollector, type MetricCategory, type MetricItem, type MetricStatus, NavigationTracker, type NavigationTrailItem, type NetworkCall, NetworkCollector, type Recommendation, RecommendationEngine, ScoreCalculator, ScreenCollector, type ScreenData, StartupCollector, TerminalFormatter, type TerminalFormatterOptions, type UseScreenTrackingOptions, HealthReport as default, useHealthReport, withHealthReport };
+export { type CrashRecord, type CrashRiskCategory, type CrashRiskItem, type CrashRiskReport, type CrashRiskSeverity, CrashScanner, DEFAULT_THRESHOLDS, FpsCollector, HealthErrorBoundary, type HealthErrorBoundaryProps, HealthMonitor, HealthReport, type HealthReportConfig, type HealthReportData, HealthReportOverlay, type HealthReportOverlayProps, type HealthScoreBreakdown, type HealthThresholds, HtmlFormatter, JsonFormatter, MarkdownFormatter, MemoryCollector, type MetricCategory, type MetricItem, type MetricStatus, NavigationTracker, type NavigationTrailItem, type NetworkCall, NetworkCollector, type Recommendation, RecommendationEngine, ScoreCalculator, ScreenCollector, type ScreenData, StartupCollector, TerminalFormatter, type TerminalFormatterOptions, type UseScreenTrackingOptions, HealthReport as default, useHealthReport, withHealthReport };

@@ -3,6 +3,7 @@ import { MemoryCollector } from '../collectors/MemoryCollector';
 import { NetworkCollector } from '../collectors/NetworkCollector';
 import { ScreenCollector } from '../collectors/ScreenCollector';
 import { StartupCollector } from '../collectors/StartupCollector';
+import { CrashScanner } from '../diagnostics/CrashScanner';
 import { HtmlFormatter } from '../formatters/HtmlFormatter';
 import { JsonFormatter } from '../formatters/JsonFormatter';
 import { MarkdownFormatter } from '../formatters/MarkdownFormatter';
@@ -23,6 +24,7 @@ export class HealthMonitor {
   public fpsCollector: FpsCollector;
   public networkCollector: NetworkCollector;
   public memoryCollector: MemoryCollector;
+  public crashScanner: CrashScanner;
 
   private customMetrics: MetricItem[] = [];
 
@@ -47,6 +49,7 @@ export class HealthMonitor {
     this.fpsCollector = new FpsCollector(this.thresholds.fpsMin, this.thresholds.freezeMaxMs);
     this.networkCollector = new NetworkCollector(this.thresholds.apiLatencyMaxMs);
     this.memoryCollector = new MemoryCollector(this.thresholds.memoryMaxMb);
+    this.crashScanner = new CrashScanner();
 
     if (this.config.enableFetchInterceptor) {
       this.networkCollector.startIntercepting();
@@ -125,6 +128,9 @@ export class HealthMonitor {
     // Generate actionable recommendations
     const recommendations = RecommendationEngine.generateRecommendations(finalMetrics);
 
+    // Scan for crash risks
+    const crashRisks = this.crashScanner.scanRisks(finalMetrics, this.thresholds);
+
     const passCount = finalMetrics.filter((m) => m.status === 'pass').length;
     const warnCount = finalMetrics.filter((m) => m.status === 'warn').length;
     const failCount = finalMetrics.filter((m) => m.status === 'fail').length;
@@ -138,6 +144,7 @@ export class HealthMonitor {
       metrics: finalMetrics,
       recommendations,
       navigationTrail: this.screenCollector.getNavigationTrail(),
+      crashRisks,
       summary: {
         totalMetrics: finalMetrics.length,
         passCount,

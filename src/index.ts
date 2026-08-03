@@ -17,10 +17,12 @@ export * from './formatters/MarkdownFormatter';
 export * from './formatters/HtmlFormatter';
 export * from './formatters/JsonFormatter';
 
+export * from './diagnostics/CrashScanner';
 export * from './react/useHealthReport';
 export * from './react/withHealthReport';
 export * from './react/NavigationTracker';
 export * from './react/HealthReportOverlay';
+export * from './react/HealthErrorBoundary';
 
 /**
  * Convenient default export singleton API for react-native-health-report.
@@ -77,6 +79,21 @@ export const HealthReport = {
    * Returns full sequence trail of pages navigated by the user.
    */
   getNavigationTrail: () => HealthMonitor.getInstance().screenCollector.getNavigationTrail(),
+
+  /**
+   * Runs automated diagnostic scan across screens, network APIs, memory, and freeze logs to identify crash-causing points.
+   */
+  scanCrashRisks: () => {
+    const monitor = HealthMonitor.getInstance();
+    const data = monitor.generateReportData();
+    return data.crashRisks;
+  },
+
+  /**
+   * Manually record a caught crash exception.
+   */
+  recordCrash: (screenName: string, error: Error | any, componentStack?: string) =>
+    HealthMonitor.getInstance().crashScanner.recordCrash(screenName, error, componentStack),
 
   /**
    * Manually record network API call.

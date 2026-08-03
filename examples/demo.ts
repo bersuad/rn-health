@@ -19,6 +19,12 @@ HealthReport.recordNavigation('Settings Screen', 210);
 
 HealthReport.recordNetworkCall('Users API', 2400); // Users API: 2.4 s
 
+// Record a simulated caught crash exception
+HealthReport.recordCrash(
+  'Profile Screen',
+  new TypeError("Cannot read properties of undefined (reading 'avatarUrl')")
+);
+
 // Inject memory sample matching prompt
 const monitor = (HealthReport as any).getInstance ? (HealthReport as any).getInstance() : null;
 if (monitor) {
