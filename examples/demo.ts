@@ -10,33 +10,26 @@ HealthReport.init({
 });
 
 // 2. Simulate Cold & Warm startup metrics and page navigation sequence
-HealthReport.setColdStartMs(1800); // Cold Startup: 1.8 s
-HealthReport.setWarmStartMs(140);  // Warm Resume: 140 ms
+HealthReport.setColdStartMs(1300); // Cold Start: 1.3s
+HealthReport.setWarmStartMs(480);  // Warm Start: 480ms
 
-HealthReport.recordNavigation('Splash Screen', 120);
-HealthReport.recordNavigation('Home Screen', 320); // Cold Render: 320 ms
-HealthReport.recordScreen('Home Screen', 45, 1, true); // Warm Re-entry: 45 ms
+HealthReport.recordScreen('Home Screen', 22);
+HealthReport.recordScreen('Profile Screen', 18);
 
-HealthReport.recordNavigation('Login Screen', 450); // Login Screen: Rendered 18 times
-HealthReport.recordScreen('Login Screen', 450, 18);
-HealthReport.recordNavigation('Settings Screen', 210);
-
-HealthReport.recordNetworkCall('Users API', 2400); // Users API: 2.4 s
-
-// Record a simulated caught crash exception
-HealthReport.recordCrash(
-  'Profile Screen',
-  new TypeError("Cannot read properties of undefined (reading 'avatarUrl')")
-);
+HealthReport.recordNetworkCall('Users API', 220); // Average API: 220ms
 
 // Inject memory sample matching prompt
 const monitor = (HealthReport as any).getInstance ? (HealthReport as any).getInstance() : null;
 if (monitor) {
-  monitor.memoryCollector.recordMemoryMb(145); // Memory: 145 MB
+  monitor.memoryCollector.recordMemoryMb(48, 132); // Current Screen: 48MB, App Total: 132MB
+  monitor.fpsCollector.recordFps(60);
+  monitor.fpsCollector.recordFps(58);
+  monitor.batteryCollector.setStatus('Normal');
+  monitor.cpuCollector.setCpuUsage(18);
 }
 
-// 3. Print copy-pasteable terminal report
-console.log(HealthReport.getTerminalReport({ useColors: true }));
+// 3. Print copy-pasteable terminal report matching exact user layout
+console.log(HealthReport.getTerminalReport());
 
 // 4. Save HTML report artifact for browser inspection
 const htmlContent = HealthReport.getHtmlReport();

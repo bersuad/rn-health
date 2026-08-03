@@ -1,3 +1,5 @@
+import { BatteryCollector } from '../collectors/BatteryCollector';
+import { CpuCollector } from '../collectors/CpuCollector';
 import { FpsCollector } from '../collectors/FpsCollector';
 import { MemoryCollector } from '../collectors/MemoryCollector';
 import { NetworkCollector } from '../collectors/NetworkCollector';
@@ -24,6 +26,8 @@ export class HealthMonitor {
   public fpsCollector: FpsCollector;
   public networkCollector: NetworkCollector;
   public memoryCollector: MemoryCollector;
+  public batteryCollector: BatteryCollector;
+  public cpuCollector: CpuCollector;
   public crashScanner: CrashScanner;
 
   private customMetrics: MetricItem[] = [];
@@ -49,6 +53,8 @@ export class HealthMonitor {
     this.fpsCollector = new FpsCollector(this.thresholds.fpsMin, this.thresholds.freezeMaxMs);
     this.networkCollector = new NetworkCollector(this.thresholds.apiLatencyMaxMs);
     this.memoryCollector = new MemoryCollector(this.thresholds.memoryMaxMb);
+    this.batteryCollector = new BatteryCollector();
+    this.cpuCollector = new CpuCollector();
     this.crashScanner = new CrashScanner();
 
     if (this.config.enableFetchInterceptor) {
@@ -116,7 +122,11 @@ export class HealthMonitor {
     // 5. Memory metric
     metrics.push(this.memoryCollector.sampleMemory());
 
-    // 6. Custom metrics
+    // 6. Battery & CPU metrics
+    metrics.push(this.batteryCollector.getMetric());
+    metrics.push(this.cpuCollector.getMetric());
+
+    // 7. Custom metrics
     metrics.push(...this.customMetrics);
 
     // Filter duplicates by id if any

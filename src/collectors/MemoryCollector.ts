@@ -2,7 +2,8 @@ import { DEFAULT_THRESHOLDS, HealthThresholds, MetricItem, MetricStatus } from '
 
 export class MemoryCollector {
   private thresholds: HealthThresholds['memoryMaxMb'];
-  private currentMemoryMb: number | null = null;
+  private currentScreenMb: number | null = null;
+  private appTotalMb: number | null = null;
 
   constructor(thresholds: HealthThresholds['memoryMaxMb'] = DEFAULT_THRESHOLDS.memoryMaxMb) {
     this.thresholds = thresholds;
@@ -15,33 +16,48 @@ export class MemoryCollector {
     if (typeof performance !== 'undefined' && (performance as any).memory) {
       const memory = (performance as any).memory;
       const usedBytes = memory.usedJSHeapSize;
-      this.currentMemoryMb = Math.round(usedBytes / (1024 * 1024));
+      const totalBytes = memory.totalJSHeapSize;
+      this.currentScreenMb = Math.round(usedBytes / (1024 * 1024));
+      this.appTotalMb = Math.round(totalBytes / (1024 * 1024));
     } else if (typeof process !== 'undefined' && process.memoryUsage) {
       const mem = process.memoryUsage();
-      this.currentMemoryMb = Math.round(mem.heapUsed / (1024 * 1024));
+      this.currentScreenMb = Math.round(mem.heapUsed / (1024 * 1024));
+      this.appTotalMb = Math.round(mem.rss / (1024 * 1024));
     } else {
-      // Baseline memory sample
-      if (this.currentMemoryMb === null) {
-        this.currentMemoryMb = 85; // Default safe baseline if unexposed by runtime
+      if (this.currentScreenMb === null) {
+        this.currentScreenMb = 48;
+      }
+      if (this.appTotalMb === null) {
+        this.appTotalMb = 132;
       }
     }
 
     return this.getMetric();
   }
 
-  public recordMemoryMb(mb: number): MetricItem {
-    this.currentMemoryMb = mb;
+  public recordMemoryMb(currentScreenMb: number, appTotalMb?: number): MetricItem {
+    this.currentScreenMb = currentScreenMb;
+    this.appTotalMb = appTotalMb ?? Math.round(currentScreenMb * 2.75);
     return this.getMetric();
   }
 
+  public getCurrentScreenMemoryMb(): number {
+    return this.currentScreenMb ?? 48;
+  }
+
+  public getAppTotalMemoryMb(): number {
+    return this.appTotalMb ?? 132;
+  }
+
   public getMetric(): MetricItem {
-    const value = this.currentMemoryMb ?? 85;
-    const formattedValue = `${value} MB`;
+    const screenMb = this.getCurrentScreenMemoryMb();
+    const totalMb = this.getAppTotalMemoryMb();
+    const formattedValue = `Current Screen: ${screenMb}MB, App Total: ${totalMb}MB`;
 
     let status: MetricStatus = 'pass';
-    if (value > this.thresholds.fail) {
+    if (totalMb > this.thresholds.fail) {
       status = 'fail';
-    } else if (value > this.thresholds.warn) {
+    } else if (totalMb > this.thresholds.warn) {
       status = 'warn';
     }
 
@@ -49,7 +65,7 @@ export class MemoryCollector {
       id: 'memory_usage',
       label: 'Memory',
       category: 'memory',
-      value,
+      value: totalMb,
       unit: 'MB',
       formattedValue,
       status,

@@ -1,12 +1,14 @@
 import { HealthScoreBreakdown, MetricCategory, MetricItem } from './Types';
 
 const CATEGORY_WEIGHTS: Record<MetricCategory, number> = {
-  startup: 0.20,
-  fps: 0.20,
-  freeze: 0.20,
+  startup: 0.18,
+  fps: 0.18,
+  freeze: 0.18,
   screen: 0.15,
   network: 0.15,
   memory: 0.10,
+  battery: 0.03,
+  cpu: 0.03,
 };
 
 export class ScoreCalculator {
@@ -25,6 +27,8 @@ export class ScoreCalculator {
           screen: 100,
           network: 100,
           memory: 100,
+          battery: 100,
+          cpu: 100,
         },
       };
     }
@@ -45,6 +49,8 @@ export class ScoreCalculator {
       screen: 100,
       network: 100,
       memory: 100,
+      battery: 100,
+      cpu: 100,
     };
 
     // Calculate score for each category present

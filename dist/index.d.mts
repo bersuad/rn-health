@@ -1,7 +1,7 @@
 import React, { ComponentType, Component, ReactNode, ErrorInfo } from 'react';
 
 type MetricStatus = 'pass' | 'warn' | 'fail';
-type MetricCategory = 'startup' | 'screen' | 'fps' | 'network' | 'memory' | 'freeze';
+type MetricCategory = 'startup' | 'screen' | 'fps' | 'network' | 'memory' | 'freeze' | 'battery' | 'cpu';
 interface MetricItem {
     id: string;
     label: string;
@@ -136,6 +136,18 @@ interface HealthReportConfig {
 }
 declare const DEFAULT_THRESHOLDS: HealthThresholds;
 
+declare class BatteryCollector {
+    private status;
+    setStatus(status: string): void;
+    getMetric(): MetricItem;
+}
+
+declare class CpuCollector {
+    private cpuPercent;
+    setCpuUsage(percent: number): void;
+    getMetric(): MetricItem;
+}
+
 declare class FpsCollector {
     private fpsSamples;
     private longestFreezeMs;
@@ -153,19 +165,24 @@ declare class FpsCollector {
      */
     recordFps(fps: number): void;
     recordFreeze(durationMs: number): void;
+    getCurrentFps(): number;
+    getAverageFps(): number;
     getFpsMetric(): MetricItem;
     getFreezeMetric(): MetricItem;
 }
 
 declare class MemoryCollector {
     private thresholds;
-    private currentMemoryMb;
+    private currentScreenMb;
+    private appTotalMb;
     constructor(thresholds?: HealthThresholds['memoryMaxMb']);
     /**
      * Sample current JS heap memory footprint (if available in environment).
      */
     sampleMemory(): MetricItem;
-    recordMemoryMb(mb: number): MetricItem;
+    recordMemoryMb(currentScreenMb: number, appTotalMb?: number): MetricItem;
+    getCurrentScreenMemoryMb(): number;
+    getAppTotalMemoryMb(): number;
     getMetric(): MetricItem;
 }
 
@@ -270,15 +287,13 @@ declare class CrashScanner {
 interface TerminalFormatterOptions {
     useColors?: boolean;
     includeRecommendations?: boolean;
-    compact?: boolean;
+    includeCrashAudit?: boolean;
 }
 declare class TerminalFormatter {
     /**
-     * Formats the report data into clean, copy-pasteable text/terminal format.
+     * Formats the report data into clean, copy-pasteable text/terminal format matching exact requested structure.
      */
     static format(data: HealthReportData, options?: TerminalFormatterOptions): string;
-    private static getSymbol;
-    private static colorScore;
 }
 
 declare class HealthMonitor {
@@ -290,6 +305,8 @@ declare class HealthMonitor {
     fpsCollector: FpsCollector;
     networkCollector: NetworkCollector;
     memoryCollector: MemoryCollector;
+    batteryCollector: BatteryCollector;
+    cpuCollector: CpuCollector;
     crashScanner: CrashScanner;
     private customMetrics;
     private constructor();

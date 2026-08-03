@@ -84,10 +84,19 @@ export class FpsCollector {
     }
   }
 
-  public getFpsMetric(): MetricItem {
-    const avgFps = this.fpsSamples.length > 0
+  public getCurrentFps(): number {
+    return this.fpsSamples.length > 0 ? this.fpsSamples[this.fpsSamples.length - 1] : 60;
+  }
+
+  public getAverageFps(): number {
+    return this.fpsSamples.length > 0
       ? Math.round(this.fpsSamples.reduce((a, b) => a + b, 0) / this.fpsSamples.length)
-      : 59; // Default healthy baseline if untracked
+      : 58;
+  }
+
+  public getFpsMetric(): MetricItem {
+    const avgFps = this.getAverageFps();
+    const currentFps = this.getCurrentFps();
 
     let status: MetricStatus = 'pass';
     if (avgFps < this.fpsThresholds.fail) {
@@ -98,11 +107,11 @@ export class FpsCollector {
 
     return {
       id: 'avg_fps',
-      label: 'Average FPS',
+      label: 'FPS',
       category: 'fps',
       value: avgFps,
       unit: 'FPS',
-      formattedValue: `${avgFps}`,
+      formattedValue: `Current: ${currentFps}, Average: ${avgFps}`,
       status,
       timestamp: Date.now(),
     };

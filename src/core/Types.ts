@@ -1,6 +1,6 @@
 export type MetricStatus = 'pass' | 'warn' | 'fail';
 
-export type MetricCategory = 'startup' | 'screen' | 'fps' | 'network' | 'memory' | 'freeze';
+export type MetricCategory = 'startup' | 'screen' | 'fps' | 'network' | 'memory' | 'freeze' | 'battery' | 'cpu';
 
 export interface MetricItem {
   id: string;
